@@ -1,0 +1,65 @@
+# ── ENVIRONMENT FILES (NEVER COMMIT SECRETS) ──────────────
+.env
+.env.local
+.env.production
+.env.staging
+backend/.env
+frontend/.env.local
+frontend/.env.production
+
+# ── PYTHON ────────────────────────────────────────────────
+backend/venv/
+backend/__pycache__/
+backend/app/__pycache__/
+backend/app/**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.coverage
+htmlcov/
+.bandit
+
+# ── NODE / NEXT.JS ────────────────────────────────────────
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.vercel
+frontend/coverage/
+*.tsbuildinfo
+.npm
+
+# ── DATABASE ──────────────────────────────────────────────
+*.sqlite3
+*.db
+postgres-data/
+
+# ── LOGS ──────────────────────────────────────────────────
+*.log
+logs/
+backend/logs/
+
+# ── OS FILES ──────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+desktop.ini
+
+# ── IDE FILES ─────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ── SECURITY ──────────────────────────────────────────────
+*.pem
+*.key
+*.cert
+*.p12
+*.pfx
