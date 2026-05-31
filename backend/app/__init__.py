@@ -12,6 +12,7 @@ import logging
 from flask import Flask, jsonify
 from app.config import config
 from app.extensions import db, migrate, jwt, cors, limiter, mail
+import app.models  # noqa: F401 — registers all models with SQLAlchemy
 
 
 def create_app(config_name: str = "default") -> Flask:
