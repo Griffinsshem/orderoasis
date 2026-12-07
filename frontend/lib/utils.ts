@@ -1,0 +1,63 @@
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+/** Merge Tailwind classes safely */
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+/** Format KES currency */
+export function formatPrice(amount: number): string {
+  return new Intl.NumberFormat("en-KE", {
+    style: "currency",
+    currency: "KES",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+/** Format date/time for Nairobi EAT */
+export function formatDate(iso: string): string {
+  return new Intl.DateTimeFormat("en-KE", {
+    timeZone: "Africa/Nairobi",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
+/** Truncate string with ellipsis */
+export function truncate(str: string, length = 80): string {
+  return str.length > length ? str.slice(0, length).trimEnd() + "…" : str;
+}
+
+/** Get star rating display */
+export function ratingToStars(rating: number): string {
+  return "★".repeat(Math.round(rating)) + "☆".repeat(5 - Math.round(rating));
+}
+
+/** Extract axios error message */
+export function getErrorMessage(err: unknown): string {
+  if (err && typeof err === "object" && "response" in err) {
+    const e = err as { response?: { data?: { error?: string } } };
+    return e.response?.data?.error ?? "An error occurred.";
+  }
+  if (err instanceof Error) return err.message;
+  return "An error occurred.";
+}
+
+/** Order status display label + colour */
+export const STATUS_META: Record<
+  string,
+  { label: string; color: string; bg: string }
+> = {
+  pending:    { label: "Pending",     color: "text-yellow-400", bg: "bg-yellow-400/10" },
+  confirmed:  { label: "Confirmed",   color: "text-blue-400",   bg: "bg-blue-400/10"   },
+  preparing:  { label: "Preparing",   color: "text-orange-400", bg: "bg-orange-400/10" },
+  ready:      { label: "Ready",       color: "text-green-400",  bg: "bg-green-400/10"  },
+  picked_up:  { label: "On the way",  color: "text-purple-400", bg: "bg-purple-400/10" },
+  delivered:  { label: "Delivered",   color: "text-emerald-400",bg: "bg-emerald-400/10"},
+  cancelled:  { label: "Cancelled",   color: "text-red-400",    bg: "bg-red-400/10"    },
+};

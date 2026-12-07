@@ -1,0 +1,173 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import { Eye, EyeOff, Mail, Lock, User } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { post } from "@/lib/api";
+import type { AuthResponse } from "@/lib/types";
+import { useAuth } from "@/store/auth";
+import toast from "react-hot-toast";
+
+const schema = z.object({
+  full_name: z.string().min(2, "Full name required"),
+  email:     z.string().email("Invalid email"),
+  password:  z.string().min(8, "Minimum 8 characters")
+              .regex(/[A-Z]/, "Need at least one uppercase letter")
+              .regex(/[0-9]/, "Need at least one number"),
+  confirm:   z.string(),
+}).refine(d => d.password === d.confirm, {
+  message: "Passwords don't match",
+  path: ["confirm"],
+});
+
+type FormData = z.infer<typeof schema>;
+
+export default function RegisterPage() {
+  const router   = useRouter();
+  const setUser  = useAuth(s => s.setUser);
+  const [showPwd, setShowPwd] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
+    resolver: zodResolver(schema),
+  });
+
+  const onSubmit = async (data: FormData) => {
+    setLoading(true);
+    try {
+      const { confirm: _, ...payload } = data;
+      const res = await post<AuthResponse>("/auth/register", payload);
+      setUser(res.user);
+      toast.success("Account created! Welcome to OrderOasis 🎉");
+      router.push("/restaurants");
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? "";
+      toast.error(msg || "Registration failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <main className="min-h-screen bg-obsidian-950 flex items-center justify-center px-6 py-16 relative overflow-hidden">
+      {/* BG bloom */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{ background: "radial-gradient(ellipse 50% 60% at 50% 40%, rgba(245,158,11,0.07) 0%, transparent 70%)" }}
+      />
+
+      <motion.div
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="w-full max-w-sm"
+      >
+        {/* Logo */}
+        <div className="text-center mb-8">
+          <Link href="/" className="inline-flex items-center gap-2 justify-center mb-6">
+            <div className="w-10 h-10 rounded-xl glass-gold flex items-center justify-center">
+              <span className="font-display font-black text-gold-400 text-lg">O</span>
+            </div>
+            <span className="font-display font-bold text-xl">
+              Order<span className="text-gradient-gold">Oasis</span>
+            </span>
+          </Link>
+          <h1 className="font-display font-bold text-2xl mb-1">Create account</h1>
+          <p className="text-white/40 text-sm">Join Nairobi&rsquo;s finest food platform</p>
+        </div>
+
+        <form onSubmit={handleSubmit(onSubmit)} className="card-glass p-6 space-y-4">
+          {/* Full name */}
+          <div>
+            <label className="block text-xs text-white/50 mb-1.5 font-medium">Full Name</label>
+            <div className="relative">
+              <User size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" />
+              <input
+                {...register("full_name")}
+                type="text"
+                autoComplete="name"
+                placeholder="Your name"
+                className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-gold-500/50 transition-colors"
+              />
+            </div>
+            {errors.full_name && <p className="text-red-400 text-xs mt-1">{errors.full_name.message}</p>}
+          </div>
+
+          {/* Email */}
+          <div>
+            <label className="block text-xs text-white/50 mb-1.5 font-medium">Email</label>
+            <div className="relative">
+              <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" />
+              <input
+                {...register("email")}
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-gold-500/50 transition-colors"
+              />
+            </div>
+            {errors.email && <p className="text-red-400 text-xs mt-1">{errors.email.message}</p>}
+          </div>
+
+          {/* Password */}
+          <div>
+            <label className="block text-xs text-white/50 mb-1.5 font-medium">Password</label>
+            <div className="relative">
+              <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" />
+              <input
+                {...register("password")}
+                type={showPwd ? "text" : "password"}
+                autoComplete="new-password"
+                placeholder="Min 8 chars, 1 uppercase, 1 number"
+                className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-10 py-2.5 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-gold-500/50 transition-colors"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPwd(v => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/70 transition-colors"
+              >
+                {showPwd ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+            </div>
+            {errors.password && <p className="text-red-400 text-xs mt-1">{errors.password.message}</p>}
+          </div>
+
+          {/* Confirm */}
+          <div>
+            <label className="block text-xs text-white/50 mb-1.5 font-medium">Confirm Password</label>
+            <div className="relative">
+              <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" />
+              <input
+                {...register("confirm")}
+                type={showPwd ? "text" : "password"}
+                autoComplete="new-password"
+                placeholder="Repeat your password"
+                className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-gold-500/50 transition-colors"
+              />
+            </div>
+            {errors.confirm && <p className="text-red-400 text-xs mt-1">{errors.confirm.message}</p>}
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="btn-gold w-full mt-2 disabled:opacity-50"
+          >
+            {loading ? "Creating account…" : "Create Account"}
+          </button>
+
+          <p className="text-center text-white/30 text-xs pt-1">
+            Already have an account?{" "}
+            <Link href="/auth/login" className="text-gold-400 hover:text-gold-300 transition-colors">
+              Sign in
+            </Link>
+          </p>
+        </form>
+      </motion.div>
+    </main>
+  );
+}
