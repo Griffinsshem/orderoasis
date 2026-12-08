@@ -163,7 +163,7 @@ h1, h2, h3, h4, h5, h6 {
   .card-glass {
     @apply glass rounded-2xl shadow-card-glass
            transition-all duration-300
-           hover:shadow-card-hover hover:border-white/12;
+           hover:shadow-card-hover hover:border-white/10;
   }
 }
 
