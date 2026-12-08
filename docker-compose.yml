@@ -54,55 +54,6 @@ services:
       timeout: 5s
       retries: 10
 
-  # --------------------------------------------------------------------------
-  # Flask Backend API
-  # --------------------------------------------------------------------------
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: orderoasis_backend
-    restart: unless-stopped
-    env_file:
-      - ./backend/.env
-    environment:
-      FLASK_ENV: development
-      DATABASE_URL: postgresql://${POSTGRES_USER:-orderoasis}:${POSTGRES_PASSWORD:-orderoasis_dev}@postgres:5432/${POSTGRES_DB:-orderoasis}
-      REDIS_URL: redis://:${REDIS_PASSWORD:-redis_dev_password}@redis:6379/0
-    ports:
-      - "5001:5001"
-    volumes:
-      - ./backend:/app
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    command: >
-      sh -c "flask db upgrade && python -m flask run --host=0.0.0.0 --port=5001"
-
-  # --------------------------------------------------------------------------
-  # Next.js Frontend
-  # --------------------------------------------------------------------------
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-      target: development
-    container_name: orderoasis_frontend
-    restart: unless-stopped
-    env_file:
-      - ./frontend/.env.local
-    environment:
-      NEXT_PUBLIC_API_URL: http://backend:5001/api
-    ports:
-      - "3000:3000"
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-      - /app/.next
-    depends_on:
-      - backend
 
 # ---------------------------------------------------------------------------
 # Named volumes
