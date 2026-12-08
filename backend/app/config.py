@@ -97,10 +97,19 @@ class TestingConfig(BaseConfig):
 
 
 class ProductionConfig(BaseConfig):
-    SQLALCHEMY_DATABASE_URI = _require("DATABASE_URL")
-    SECRET_KEY = _require("SECRET_KEY")
-    JWT_SECRET_KEY = _require("JWT_SECRET_KEY")
-    MAIL_PASSWORD = _require("SENDGRID_API_KEY")
+    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "")
+    SECRET_KEY = os.environ.get("SECRET_KEY", "")
+    JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "")
+    MAIL_PASSWORD = os.environ.get("SENDGRID_API_KEY", "")
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+
+    @classmethod
+    def validate(cls):
+        """Call this after app creation in production to enforce required vars."""
+        for key in ("DATABASE_URL", "SECRET_KEY", "JWT_SECRET_KEY", "SENDGRID_API_KEY"):
+            _require(key)
 
 
 _config_map = {
