@@ -9,9 +9,9 @@ import { useRouter } from "next/navigation";
 const HERO_WORDS = ["Excellence", "Luxury", "Perfection", "Artistry"];
 
 const FLOATING_BADGES = [
-  { icon: Star,  text: "4.9 ★ Rated",       delay: 0,   x: "-left-8",   y: "top-20"   },
-  { icon: Flame, text: "Trending Now",        delay: 0.2, x: "right-0",   y: "top-32"   },
-  { icon: Clock, text: "30 min avg delivery", delay: 0.4, x: "-left-4",   y: "bottom-20"},
+  { icon: Star,  text: "4.9 ★ Rated",       delay: 0,   x: "left-[8%]",  y: "top-[38%]"  },
+  { icon: Flame, text: "Trending Now",        delay: 0.2, x: "right-[8%]", y: "top-[32%]"  },
+  { icon: Clock, text: "30 min avg delivery", delay: 0.4, x: "left-[8%]",  y: "top-[62%]"  },
 ];
 
 export function HeroSection() {
@@ -84,6 +84,23 @@ export function HeroSection() {
           backgroundSize: "80px 80px",
         }}
       />
+
+      {/* Floating badges — anchored to the section edges (desktop only) */}
+      <div className="hidden lg:block">
+        {FLOATING_BADGES.map((badge, i) => (
+          <motion.div
+            key={i}
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.6 + badge.delay, duration: 0.5 }}
+            style={{ animationDelay: `${i * 2}s` }}
+            className={`absolute ${badge.x} ${badge.y} glass-gold rounded-xl px-3 py-2 flex items-center gap-2 text-xs font-semibold text-gold-400 animate-float`}
+          >
+            <badge.icon size={12} />
+            {badge.text}
+          </motion.div>
+        ))}
+      </div>
 
       {/* ---- Main content ---- */}
       <motion.div
@@ -189,23 +206,6 @@ export function HeroSection() {
             Create Account
           </Link>
         </motion.div>
-
-        {/* Floating badges (desktop only) */}
-        <div className="hidden lg:block">
-          {FLOATING_BADGES.map((badge, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.6 + badge.delay, duration: 0.5 }}
-              style={{ animationDelay: `${i * 2}s` }}
-              className={`absolute ${badge.x} ${badge.y} glass-gold rounded-xl px-3 py-2 flex items-center gap-2 text-xs font-semibold text-gold-400 animate-float`}
-            >
-              <badge.icon size={12} />
-              {badge.text}
-            </motion.div>
-          ))}
-        </div>
       </motion.div>
 
       {/* Scroll indicator */}
