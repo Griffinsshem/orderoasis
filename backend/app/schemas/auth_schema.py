@@ -15,11 +15,11 @@ from app.utils.security import sanitize_string
 
 
 class RegisterSchema(Schema):
-    email = fields.Email(required=True, load_default=None)
-    password = fields.Str(required=True, load_default=None, load_only=True)
-    password_confirm = fields.Str(required=True, load_default=None, load_only=True)
-    first_name = fields.Str(required=True, load_default=None)
-    last_name = fields.Str(required=True, load_default=None)
+    email = fields.Email(required=True)
+    password = fields.Str(required=True, load_only=True)
+    password_confirm = fields.Str(required=True, load_only=True)
+    first_name = fields.Str(required=True)
+    last_name = fields.Str(required=True)
     phone = fields.Str(load_default=None)
 
     @validates("email")
