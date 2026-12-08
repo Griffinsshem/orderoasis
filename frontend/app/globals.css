@@ -146,24 +146,25 @@ h1, h2, h3, h4, h5, h6 {
     @apply relative inline-flex items-center justify-center gap-2
            px-6 py-3 rounded-xl font-semibold text-sm
            bg-gold-shimmer text-obsidian-950
-           shadow-gold-sm transition-all duration-300
-           hover:shadow-gold-md hover:scale-[1.02]
-           active:scale-[0.98];
+           shadow-gold-sm transition-all duration-200
+           hover:shadow-gold-md hover:scale-[1.03] hover:brightness-105
+           active:scale-[0.97] select-none cursor-pointer;
   }
 
   .btn-ghost {
     @apply relative inline-flex items-center justify-center gap-2
            px-6 py-3 rounded-xl font-semibold text-sm
-           glass text-white/80
-           transition-all duration-300
-           hover:glass-gold hover:text-gold-400 hover:border-gold-500/30
-           active:scale-[0.98];
+           glass text-white/70 border border-white/[0.08]
+           transition-all duration-200
+           hover:border-gold-500/30 hover:text-gold-400
+           hover:bg-[rgba(245,158,11,0.06)]
+           active:scale-[0.97] select-none cursor-pointer;
   }
 
   .card-glass {
-    @apply glass rounded-2xl shadow-card-glass
+    @apply glass rounded-2xl shadow-card-glass border border-white/[0.06]
            transition-all duration-300
-           hover:shadow-card-hover hover:border-white/10;
+           hover:shadow-card-hover hover:border-white/[0.1];
   }
 }
 
