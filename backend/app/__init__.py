@@ -3,6 +3,10 @@ OrderOasis Flask application factory.
 """
 import os
 import logging
+from dotenv import load_dotenv
+
+# Load .env before anything else so config picks up DATABASE_URL etc.
+load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
 from flask import Flask, jsonify
 from flask_jwt_extended import JWTManager
 
