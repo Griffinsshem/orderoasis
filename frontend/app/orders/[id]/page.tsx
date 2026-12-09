@@ -9,8 +9,8 @@ import { formatPrice, formatDate, cn, STATUS_META } from "@/lib/utils";
 import { Footer } from "@/components/layout/footer";
 
 const STEPS: Order["status"][] = [
-  "pending", "confirmed", "preparing", "ready",
-  "picked_up", "delivered",
+  "pending", "confirmed", "preparing",
+  "out_for_delivery", "delivered",
 ];
 
 function StatusStep({

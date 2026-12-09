@@ -80,6 +80,103 @@ def get_restaurant(slug: str):
 # Owner endpoints (restaurant_owner role required)
 # ---------------------------------------------------------------------------
 
+def _own_restaurant_or_none(restaurant_id: str):
+    """Return the restaurant if the caller owns it (or is admin), else None."""
+    try:
+        restaurant = Restaurant.query.filter_by(id=restaurant_id, deleted_at=None).first()
+    except Exception:
+        return None
+    if restaurant is None:
+        return None
+    if get_jwt().get("role") == "admin" or str(restaurant.owner_id) == get_jwt_identity():
+        return restaurant
+    return None
+
+
+@restaurants_bp.get("/mine")
+@roles_required("restaurant_owner", "admin")
+def my_restaurant():
+    """The first restaurant owned by the caller (dashboard entry point)."""
+    restaurant = (
+        Restaurant.query.filter_by(owner_id=get_jwt_identity(), deleted_at=None)
+        .order_by(Restaurant.created_at)
+        .first()
+    )
+    if restaurant is None:
+        return jsonify({"error": "You have no restaurant yet."}), 404
+    return jsonify(_restaurant_detail(restaurant)), 200
+
+
+@restaurants_bp.get("/<string:restaurant_id>/stats")
+@roles_required("restaurant_owner", "admin")
+def restaurant_stats(restaurant_id: str):
+    from datetime import datetime, timezone
+    from sqlalchemy import func
+    from app.models.order import Order, OrderStatus
+
+    restaurant = _own_restaurant_or_none(restaurant_id)
+    if restaurant is None:
+        return jsonify({"error": "Restaurant not found."}), 404
+
+    now = datetime.now(timezone.utc)
+    start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    start_of_month = start_of_day.replace(day=1)
+    counted = [OrderStatus.CANCELLED, OrderStatus.REFUNDED]
+
+    base = Order.query.filter(Order.restaurant_id == restaurant.id)
+
+    def revenue_since(since):
+        total = (
+            db.session.query(func.coalesce(func.sum(Order.total), 0))
+            .filter(Order.restaurant_id == restaurant.id,
+                    Order.created_at >= since,
+                    ~Order.status.in_(counted))
+            .scalar()
+        )
+        return float(total or 0)
+
+    return jsonify({
+        "total_orders": base.count(),
+        "pending_orders": base.filter(Order.status == OrderStatus.PENDING).count(),
+        "revenue_today": revenue_since(start_of_day),
+        "revenue_month": revenue_since(start_of_month),
+        "avg_rating": float(restaurant.rating or 0),
+    }), 200
+
+
+@restaurants_bp.get("/<string:restaurant_id>/orders")
+@roles_required("restaurant_owner", "admin")
+def restaurant_orders(restaurant_id: str):
+    from app.models.order import Order, OrderStatus
+    from app.routes.orders import _order_detail
+
+    restaurant = _own_restaurant_or_none(restaurant_id)
+    if restaurant is None:
+        return jsonify({"error": "Restaurant not found."}), 404
+
+    query = Order.query.filter(Order.restaurant_id == restaurant.id)
+    if request.args.get("status") == "active":
+        query = query.filter(Order.status.in_([
+            OrderStatus.PENDING, OrderStatus.CONFIRMED,
+            OrderStatus.PREPARING, OrderStatus.OUT_FOR_DELIVERY,
+        ]))
+    orders = query.order_by(Order.created_at.desc()).limit(100).all()
+    return jsonify([_order_detail(o) for o in orders]), 200
+
+
+@restaurants_bp.get("/<string:restaurant_id>/menu")
+@roles_required("restaurant_owner", "admin")
+def restaurant_menu(restaurant_id: str):
+    restaurant = _own_restaurant_or_none(restaurant_id)
+    if restaurant is None:
+        return jsonify({"error": "Restaurant not found."}), 404
+    items = (
+        MenuItem.query.filter_by(restaurant_id=restaurant.id, deleted_at=None)
+        .order_by(MenuItem.category, MenuItem.name).all()
+    )
+    return jsonify([_menu_item_dict(m) for m in items]), 200
+
+
 @restaurants_bp.post("/")
 @roles_required("restaurant_owner", "admin")
 def create_restaurant():

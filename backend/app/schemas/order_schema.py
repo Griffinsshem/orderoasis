@@ -23,12 +23,12 @@ class OrderItemSchema(Schema):
 class DeliveryAddressSchema(Schema):
     street = fields.Str(required=True)
     city = fields.Str(required=True)
-    state = fields.Str(load_default=None)
-    zip_code = fields.Str(load_default=None)
-    country = fields.Str(load_default="KE")
-    latitude = fields.Float(load_default=None)
-    longitude = fields.Float(load_default=None)
-    instructions = fields.Str(load_default="")
+    state = fields.Str(load_default=None, allow_none=True)
+    zip_code = fields.Str(load_default=None, allow_none=True)
+    country = fields.Str(load_default="KE", allow_none=True)
+    latitude = fields.Float(load_default=None, allow_none=True)
+    longitude = fields.Float(load_default=None, allow_none=True)
+    instructions = fields.Str(load_default="", allow_none=True)
 
 
 class PlaceOrderSchema(Schema):
@@ -36,7 +36,7 @@ class PlaceOrderSchema(Schema):
     items = fields.List(fields.Nested(OrderItemSchema), required=True)
     delivery_address = fields.Nested(DeliveryAddressSchema, required=True)
     payment_method = fields.Str(load_default="stripe")
-    special_instructions = fields.Str(load_default="")
+    special_instructions = fields.Str(load_default="", allow_none=True)
 
     @validates("items")
     def check_items(self, value):

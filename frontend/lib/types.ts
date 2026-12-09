@@ -60,10 +60,10 @@ export type OrderStatus =
   | "pending"
   | "confirmed"
   | "preparing"
-  | "ready"
-  | "picked_up"
+  | "out_for_delivery"
   | "delivered"
-  | "cancelled";
+  | "cancelled"
+  | "refunded";
 
 export interface OrderItem {
   id: string;

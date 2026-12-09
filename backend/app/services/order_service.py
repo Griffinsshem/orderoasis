@@ -82,12 +82,13 @@ def place_order(
             # Snapshots — locked forever
             name_snapshot=menu_item.name,
             price_snapshot=menu_item.price,
+            line_total=line_total,
             special_instructions=item_data.get("special_instructions", ""),
         )
         order_items.append(order_item)
 
     # Validate minimum order
-    min_order = restaurant.minimum_order_amount or Decimal("0.00")
+    min_order = restaurant.min_order_amount or Decimal("0.00")
     if subtotal < min_order:
         raise OrderError(
             f"Minimum order amount is {min_order}. "
@@ -142,6 +143,21 @@ def transition_order_status(
     order = Order.query.get(order_id)
     if not order:
         raise OrderError("Order not found.", 404)
+
+    # Authorization: who may touch this order at all
+    if actor_role == "admin":
+        pass
+    elif actor_role == "customer":
+        if str(order.customer_id) != str(actor_id):
+            raise OrderError("Order not found.", 404)
+    elif actor_role == "restaurant_owner":
+        if not order.restaurant or str(order.restaurant.owner_id) != str(actor_id):
+            raise OrderError("Order not found.", 404)
+    elif actor_role == "driver":
+        if str(order.driver_id) != str(actor_id) or new_status != "delivered":
+            raise OrderError("Forbidden.", 403)
+    else:
+        raise OrderError("Forbidden.", 403)
 
     current = order.status.value
     allowed = VALID_TRANSITIONS.get(current, [])

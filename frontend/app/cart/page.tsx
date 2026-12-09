@@ -11,7 +11,7 @@ import { useCart } from "@/store/cart";
 import { useAuth } from "@/store/auth";
 import { post } from "@/lib/api";
 import type { Order } from "@/lib/types";
-import { formatPrice } from "@/lib/utils";
+import { formatPrice, getErrorMessage } from "@/lib/utils";
 import { Footer } from "@/components/layout/footer";
 import toast from "react-hot-toast";
 
@@ -69,8 +69,7 @@ export default function CartPage() {
       toast.success("Order placed! 🎉");
       router.push(`/orders/${order.id}`);
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? "";
-      toast.error(msg || "Could not place order. Please try again.");
+      toast.error(getErrorMessage(err) || "Could not place order. Please try again.");
     } finally {
       setSubmitting(false);
     }

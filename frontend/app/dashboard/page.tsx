@@ -30,9 +30,8 @@ type Tab = "overview" | "orders" | "menu";
 const NEXT_STATUS: Partial<Record<OrderStatus, OrderStatus>> = {
   pending:   "confirmed",
   confirmed: "preparing",
-  preparing: "ready",
-  ready:     "picked_up",
-  picked_up: "delivered",
+  preparing: "out_for_delivery",
+  out_for_delivery: "delivered",
 };
 
 /* ------------------------------------------------------------------ */
@@ -196,7 +195,7 @@ export default function DashboardPage() {
   /* Toggle menu item availability */
   const toggleMutation = useMutation({
     mutationFn: ({ id, available }: { id: string; available: boolean }) =>
-      patch(`/menu/${id}`, { is_available: available }),
+      patch(`/restaurants/${restaurant!.id}/menu/${id}`, { is_available: available }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["restaurant-menu"] });
       toast.success("Menu updated");

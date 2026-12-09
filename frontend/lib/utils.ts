@@ -65,10 +65,10 @@ export const STATUS_META: Record<
   pending:    { label: "Pending",     color: "text-yellow-400", bg: "bg-yellow-400/10" },
   confirmed:  { label: "Confirmed",   color: "text-blue-400",   bg: "bg-blue-400/10"   },
   preparing:  { label: "Preparing",   color: "text-orange-400", bg: "bg-orange-400/10" },
-  ready:      { label: "Ready",       color: "text-green-400",  bg: "bg-green-400/10"  },
-  picked_up:  { label: "On the way",  color: "text-purple-400", bg: "bg-purple-400/10" },
+  out_for_delivery: { label: "On the way", color: "text-purple-400", bg: "bg-purple-400/10" },
   delivered:  { label: "Delivered",   color: "text-emerald-400",bg: "bg-emerald-400/10"},
   cancelled:  { label: "Cancelled",   color: "text-red-400",    bg: "bg-red-400/10"    },
+  refunded:   { label: "Refunded",    color: "text-white/60",   bg: "bg-white/5"       },
 };
 
 /** Display helpers that tolerate partially-populated or stale persisted users. */

@@ -72,10 +72,11 @@ def list_orders():
     )
 
     return jsonify({
-        "orders": [_order_summary(o) for o in paginated.items],
+        "items": [_order_summary(o) for o in paginated.items],
         "total": paginated.total,
         "pages": paginated.pages,
         "page": page,
+        "per_page": per_page,
     }), 200
 
 
@@ -179,45 +180,43 @@ def leave_review(order_id: str):
 # Serializers
 # ---------------------------------------------------------------------------
 
-def _order_summary(o: Order) -> dict:
-    return {
-        "id": str(o.id),
-        "status": o.status.value,
-        "restaurant_name": o.restaurant.name if o.restaurant else None,
-        "restaurant_slug": o.restaurant.slug if o.restaurant else None,
-        "total": str(o.total),
-        "item_count": sum(i.quantity for i in o.items),
-        "created_at": o.created_at.isoformat() if o.created_at else None,
-    }
+def _num(v):
+    return float(v) if v is not None else 0.0
 
 
 def _order_detail(o: Order) -> dict:
+    """Order shape consumed by the frontend (numeric amounts, flat names)."""
     return {
         "id": str(o.id),
         "status": o.status.value,
-        "restaurant": {
-            "id": str(o.restaurant_id),
-            "name": o.restaurant.name if o.restaurant else None,
-            "slug": o.restaurant.slug if o.restaurant else None,
-        },
+        "restaurant_id": str(o.restaurant_id),
+        "restaurant_name": o.restaurant.name if o.restaurant else None,
+        "restaurant_slug": o.restaurant.slug if o.restaurant else None,
+        "customer_id": str(o.customer_id),
         "items": [
             {
                 "id": str(i.id),
-                "name": i.name_snapshot,
-                "price": str(i.price_snapshot),
+                "menu_item_id": str(i.menu_item_id),
+                "name_snapshot": i.name_snapshot,
+                "price_snapshot": _num(i.price_snapshot),
+                "unit_price": _num(i.price_snapshot),
                 "quantity": i.quantity,
-                "subtotal": str(i.price_snapshot * i.quantity),
+                "subtotal": _num(i.line_total),
                 "special_instructions": i.special_instructions,
             }
             for i in o.items
         ],
-        "subtotal": str(o.subtotal),
-        "delivery_fee": str(o.delivery_fee),
-        "tax": str(o.tax),
-        "total": str(o.total),
+        "subtotal": _num(o.subtotal),
+        "delivery_fee": _num(o.delivery_fee),
+        "tax_amount": _num(o.tax),
+        "total_amount": _num(o.total),
         "delivery_address": o.delivery_address_snapshot,
         "special_instructions": o.special_instructions,
-        "stripe_payment_intent_id": o.stripe_payment_intent_id,
+        "is_paid": o.is_paid,
         "created_at": o.created_at.isoformat() if o.created_at else None,
         "updated_at": o.updated_at.isoformat() if o.updated_at else None,
     }
+
+
+# Lists use the same shape (the UI needs item counts and totals).
+_order_summary = _order_detail
