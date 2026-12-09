@@ -10,7 +10,7 @@ from sqlalchemy import (
     Column, String, Boolean, DateTime, Integer, Enum, Text
 )
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, synonym
 
 from app.extensions import db
 
@@ -33,6 +33,9 @@ class User(db.Model):
     role = Column(Enum(UserRole), nullable=False, default=UserRole.CUSTOMER)
     is_active = Column(Boolean, default=True, nullable=False)
     is_verified = Column(Boolean, default=False, nullable=False)
+    # Alias used by the auth services/routes
+    is_email_verified = synonym("is_verified")
+    phone = Column(String(20), nullable=True)
 
     # 2FA
     totp_secret = Column(Text, nullable=True)
@@ -108,7 +111,9 @@ class User(db.Model):
             "last_name": self.last_name,
             "role": self.role.value,
             "is_active": self.is_active,
+            "phone": self.phone,
             "is_verified": self.is_verified,
+            "is_email_verified": self.is_verified,
             "totp_enabled": self.totp_enabled,
             "created_at": self.created_at.isoformat(),
         }

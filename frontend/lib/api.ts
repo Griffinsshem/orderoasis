@@ -15,6 +15,25 @@ export const api = axios.create({
 });
 
 /* ------------------------------------------------------------------ */
+/* Request interceptor — double-submit CSRF header                     */
+/* ------------------------------------------------------------------ */
+function readCookie(name: string): string | undefined {
+  if (typeof document === "undefined") return undefined;
+  const m = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+  return m ? decodeURIComponent(m[1]) : undefined;
+}
+
+api.interceptors.request.use((config) => {
+  const method = (config.method ?? "get").toLowerCase();
+  if (method !== "get" && method !== "head" && method !== "options") {
+    const name = config.url?.startsWith("/auth/refresh") ? "csrf_refresh_token" : "csrf_access_token";
+    const token = readCookie(name);
+    if (token) config.headers.set("X-CSRF-TOKEN", token);
+  }
+  return config;
+});
+
+/* ------------------------------------------------------------------ */
 /* Response interceptor — handle 401 globally                          */
 /* ------------------------------------------------------------------ */
 api.interceptors.response.use(

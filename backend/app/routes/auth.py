@@ -11,6 +11,7 @@ from flask_jwt_extended import (
     get_jwt,
     get_jwt_identity,
     create_access_token,
+    get_csrf_token,
 )
 from marshmallow import ValidationError
 
@@ -66,11 +67,23 @@ def _set_auth_cookies(response, tokens: dict) -> None:
         max_age=30 * 24 * 60 * 60,  # 30 days
         path="/api/v1/auth/refresh",
     )
+    # Double-submit CSRF tokens: readable by the frontend, which echoes them
+    # back in the X-CSRF-TOKEN header on state-changing requests.
+    response.set_cookie(
+        "csrf_access_token", get_csrf_token(tokens["access_token"]),
+        httponly=False, secure=secure, samesite="Lax", max_age=15 * 60, path="/",
+    )
+    response.set_cookie(
+        "csrf_refresh_token", get_csrf_token(tokens["refresh_token"]),
+        httponly=False, secure=secure, samesite="Lax", max_age=30 * 24 * 60 * 60, path="/",
+    )
 
 
 def _clear_auth_cookies(response) -> None:
     response.set_cookie("access_token_cookie", "", max_age=0, path="/")
     response.set_cookie("refresh_token_cookie", "", max_age=0, path="/api/v1/auth/refresh")
+    response.set_cookie("csrf_access_token", "", max_age=0, path="/")
+    response.set_cookie("csrf_refresh_token", "", max_age=0, path="/")
 
 
 # ---------------------------------------------------------------------------
