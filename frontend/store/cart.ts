@@ -7,9 +7,16 @@ interface CartState {
   isOpen: boolean;
   restaurantId: string | null;
   restaurantName: string | null;
+  deliveryFee: number;
+  minOrder: number;
 
   // Actions
-  addItem: (item: MenuItem, restaurantId: string, restaurantName: string) => void;
+  addItem: (
+    item: MenuItem,
+    restaurantId: string,
+    restaurantName: string,
+    fees?: { deliveryFee: number; minOrder: number }
+  ) => void;
   removeItem: (menuItemId: string) => void;
   updateQuantity: (menuItemId: string, quantity: number) => void;
   clearCart: () => void;
@@ -29,8 +36,10 @@ export const useCart = create<CartState>()(
       isOpen: false,
       restaurantId: null,
       restaurantName: null,
+      deliveryFee: 0,
+      minOrder: 0,
 
-      addItem: (menuItem, restaurantId, restaurantName) => {
+      addItem: (menuItem, restaurantId, restaurantName, fees) => {
         const { items, restaurantId: currentRestaurantId } = get();
 
         // If adding from a different restaurant, clear first
@@ -42,7 +51,7 @@ export const useCart = create<CartState>()(
           ) {
             return;
           }
-          set({ items: [], restaurantId: null, restaurantName: null });
+          set({ items: [], restaurantId: null, restaurantName: null, deliveryFee: 0, minOrder: 0 });
         }
 
         const existing = items.find((i) => i.menuItem.id === menuItem.id);
@@ -59,6 +68,7 @@ export const useCart = create<CartState>()(
             items: [...items, { menuItem, quantity: 1, restaurantId, restaurantName }],
             restaurantId,
             restaurantName,
+            ...(fees ?? {}),
           });
         }
       },
@@ -85,7 +95,7 @@ export const useCart = create<CartState>()(
       },
 
       clearCart: () =>
-        set({ items: [], restaurantId: null, restaurantName: null }),
+        set({ items: [], restaurantId: null, restaurantName: null, deliveryFee: 0, minOrder: 0 }),
 
       openCart:   () => set({ isOpen: true }),
       closeCart:  () => set({ isOpen: false }),

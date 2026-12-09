@@ -12,12 +12,12 @@ import { Footer } from "@/components/layout/footer";
 import toast from "react-hot-toast";
 
 /* ─── Menu item card ────────────────────────────────────────── */
-function MenuItemCard({ item, restaurantId, restaurantName }: { item: MenuItem; restaurantId: string; restaurantName: string }) {
+function MenuItemCard({ item, restaurantId, restaurantName, fees }: { item: MenuItem; restaurantId: string; restaurantName: string; fees: { deliveryFee: number; minOrder: number } }) {
   const addItem  = useCart(s => s.addItem);
   const openCart = useCart(s => s.openCart);
 
   const handleAdd = () => {
-    addItem(item, restaurantId, restaurantName);
+    addItem(item, restaurantId, restaurantName, fees);
     toast.success(`${item.name} added`);
     openCart();
   };
@@ -223,7 +223,7 @@ export default function RestaurantDetailPage() {
                 </div>
               ) : (
                 visibleItems.map(item => (
-                  <MenuItemCard key={item.id} item={item} restaurantId={restaurant.id} restaurantName={restaurant.name} />
+                  <MenuItemCard key={item.id} item={item} restaurantId={restaurant.id} restaurantName={restaurant.name} fees={{ deliveryFee: restaurant.delivery_fee, minOrder: restaurant.min_order }} />
                 ))
               )}
             </div>

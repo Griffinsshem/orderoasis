@@ -37,10 +37,10 @@ export default function CartPage() {
   });
 
   const subtotal    = cart.total();
-  const vatAmount   = subtotal * VAT_RATE;
-  const total       = subtotal + vatAmount;
-  const deliveryFee = cart.items.length > 0 ? 150 : 0; // placeholder
-  const grandTotal  = total + deliveryFee;
+  const deliveryFee = cart.items.length > 0 ? cart.deliveryFee : 0;
+  const vatAmount   = (subtotal + deliveryFee) * VAT_RATE; // VAT applies to food + delivery
+  const grandTotal  = subtotal + deliveryFee + vatAmount;
+  const belowMin    = cart.items.length > 0 && subtotal < cart.minOrder;
 
   const onSubmit = async (data: AddressForm) => {
     if (!isAuth) { router.push("/auth/login"); return; }
@@ -206,9 +206,15 @@ export default function CartPage() {
                     </p>
                   )}
 
+                  {belowMin && (
+                    <p className="text-yellow-400/80 text-xs">
+                      Minimum order is {formatPrice(cart.minOrder)}. Add {formatPrice(cart.minOrder - subtotal)} more to continue.
+                    </p>
+                  )}
+
                   <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || belowMin}
                     className="btn-gold w-full disabled:opacity-50"
                   >
                     {submitting ? "Placing order…" : `Place Order · ${formatPrice(grandTotal)}`}
