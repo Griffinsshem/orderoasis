@@ -22,7 +22,7 @@ export function Navbar() {
 
   const pathname     = usePathname();
   const router       = useRouter();
-  const { itemCount, openCart } = useCart();
+  const { itemCount, openCart, clearCart } = useCart();
   const { user, setUser } = useAuth();
 
   const count = itemCount();
@@ -44,6 +44,7 @@ export function Navbar() {
     try {
       await post("/auth/logout");
       setUser(null);
+      clearCart();
       router.push("/");
       toast.success("Signed out successfully");
     } catch {
