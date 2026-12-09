@@ -43,7 +43,7 @@ export function CartDrawer() {
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
-            transition={{ duration: 0.35, ease: [0.19, 1, 0.22, 1] }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
             className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-md flex flex-col"
             style={{
               background: "linear-gradient(to bottom, #0c0c18, #080810)",
@@ -88,17 +88,9 @@ export function CartDrawer() {
                   </Link>
                 </div>
               ) : (
-                <AnimatePresence mode="popLayout">
+                <>
                   {items.map((item) => (
-                    <motion.div
-                      key={item.menuItem.id}
-                      layout
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, x: 24 }}
-                      transition={{ duration: 0.2 }}
-                      className="card-glass p-4"
-                    >
+                    <div key={item.menuItem.id} className="card-glass p-4">
                       <div className="flex gap-3">
                         {item.menuItem.image_url ? (
                           <div className="relative w-16 h-16 rounded-xl overflow-hidden flex-shrink-0">
@@ -151,9 +143,9 @@ export function CartDrawer() {
                           </div>
                         </div>
                       </div>
-                    </motion.div>
+                    </div>
                   ))}
-                </AnimatePresence>
+                </>
               )}
             </div>
 

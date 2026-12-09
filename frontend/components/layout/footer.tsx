@@ -1,7 +1,4 @@
-"use client";
-
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { ExternalLink, Globe, Code2, Mail, MapPin, Phone } from "lucide-react";
 
 const NAV = {
@@ -74,15 +71,14 @@ export function Footer() {
             {/* Socials */}
             <div className="flex items-center gap-3 pt-2">
               {SOCIAL.map(({ icon: Icon, href, label }) => (
-                <motion.a
+                <a
                   key={label}
                   href={href}
                   aria-label={label}
-                  whileHover={{ y: -2 }}
                   className="w-8 h-8 rounded-lg glass flex items-center justify-center text-white/40 hover:text-gold-400 transition-colors"
                 >
                   <Icon size={14} />
-                </motion.a>
+                </a>
               ))}
             </div>
           </div>

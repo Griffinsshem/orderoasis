@@ -2,8 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "framer-motion";
-import { ArrowLeft, Clock, MapPin, CheckCircle2, Loader2 } from "lucide-react";
+import { ArrowLeft, Clock, MapPin, CheckCircle2 } from "lucide-react";
 import { get } from "@/lib/api";
 import type { Order } from "@/lib/types";
 import { formatPrice, formatDate, cn, STATUS_META } from "@/lib/utils";
@@ -39,7 +38,7 @@ function StatusStep({
         )}
       >
         {done   ? <CheckCircle2 size={14} className="text-gold-400" /> :
-         active ? <Loader2 size={14} className="text-obsidian-950 animate-spin" /> :
+         active ? <span className="w-2 h-2 rounded-full bg-obsidian-950" /> :
                   <span className="w-2 h-2 rounded-full bg-white/20" />}
       </div>
       <span
@@ -126,9 +125,7 @@ export default function OrderDetailPage() {
           </div>
 
           {/* Status badge */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
+          <div
             className={cn(
               "inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold mb-6",
               meta.bg, meta.color
@@ -137,11 +134,11 @@ export default function OrderDetailPage() {
             <span
               className={cn(
                 "w-1.5 h-1.5 rounded-full",
-                isDelivered ? "bg-emerald-400" : isCancelled ? "bg-red-400" : "bg-gold-400 animate-pulse"
+                isDelivered ? "bg-emerald-400" : isCancelled ? "bg-red-400" : "bg-gold-400"
               )}
             />
             {meta.label}
-          </motion.div>
+          </div>
 
           {/* Tracking timeline */}
           {!isCancelled && (
