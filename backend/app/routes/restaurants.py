@@ -51,11 +51,14 @@ def list_restaurants():
         page=page, per_page=per_page, error_out=False
     )
 
+    summaries = [_restaurant_summary(r) for r in paginated.items]
     return jsonify({
-        "restaurants": [_restaurant_summary(r) for r in paginated.items],
+        "items": summaries,
+        "restaurants": summaries,  # legacy key
         "total": paginated.total,
         "pages": paginated.pages,
         "page": page,
+        "per_page": per_page,
     }), 200
 
 
@@ -68,7 +71,8 @@ def get_restaurant(slug: str):
     ).order_by(MenuItem.category, MenuItem.name).all()
 
     data = _restaurant_detail(restaurant)
-    data["menu"] = [_menu_item_dict(m) for m in menu_items]
+    data["menu_items"] = [_menu_item_dict(m) for m in menu_items]
+    data["menu"] = data["menu_items"]  # legacy key
     return jsonify(data), 200
 
 
@@ -213,32 +217,35 @@ def delete_menu_item(restaurant_id: str, item_id: str):
 # ---------------------------------------------------------------------------
 
 def _restaurant_summary(r: Restaurant) -> dict:
+    """Public list shape. Field names match what the frontend consumes."""
     return {
         "id": str(r.id),
         "name": r.name,
         "slug": r.slug,
+        "description": r.description,
         "city": r.city,
+        "address": r.address,
         "cuisine_type": r.cuisine_type,
-        "rating": float(r.rating) if r.rating else None,
+        "logo_url": r.image_url,
+        "cover_url": r.banner_url,
+        "rating": float(r.rating) if r.rating is not None else 0.0,
         "review_count": r.review_count,
         "is_open": r.is_open,
-        "delivery_fee": str(r.delivery_fee) if r.delivery_fee else "0.00",
-        "estimated_delivery_time": r.estimated_delivery_time,
-        "minimum_order_amount": str(r.minimum_order_amount) if r.minimum_order_amount else "0.00",
+        "is_active": r.is_active,
+        "delivery_fee": float(r.delivery_fee) if r.delivery_fee is not None else 0.0,
+        "min_order": float(r.min_order_amount) if r.min_order_amount is not None else 0.0,
+        "avg_delivery_minutes": r.estimated_delivery_minutes,
     }
 
 
 def _restaurant_detail(r: Restaurant) -> dict:
     d = _restaurant_summary(r)
     d.update({
-        "description": r.description,
-        "address": r.address,
-        "latitude": float(r.latitude) if r.latitude else None,
-        "longitude": float(r.longitude) if r.longitude else None,
-        "delivery_radius_km": float(r.delivery_radius_km) if r.delivery_radius_km else None,
+        "latitude": float(r.latitude) if r.latitude is not None else None,
+        "longitude": float(r.longitude) if r.longitude is not None else None,
+        "delivery_radius_km": float(r.delivery_radius_km) if r.delivery_radius_km is not None else None,
         "opening_hours": r.opening_hours,
-        "phone": r.phone,
-        "email": r.email,
+        "owner_id": str(r.owner_id),
         "created_at": r.created_at.isoformat() if r.created_at else None,
     })
     return d
@@ -250,14 +257,15 @@ def _menu_item_dict(m: MenuItem) -> dict:
         "restaurant_id": str(m.restaurant_id),
         "name": m.name,
         "description": m.description,
-        "price": str(m.price),
+        "price": float(m.price),
         "category": m.category,
         "image_url": m.image_url,
         "is_vegetarian": m.is_vegetarian,
         "is_vegan": m.is_vegan,
         "is_gluten_free": m.is_gluten_free,
-        "spice_level": m.spice_level,
         "is_featured": m.is_featured,
         "is_available": m.is_available,
-        "preparation_time": m.preparation_time,
+        "is_spicy": (m.spice_level or 0) > 0,
+        "spice_level": m.spice_level,
+        "preparation_time": m.preparation_time_minutes,
     }
