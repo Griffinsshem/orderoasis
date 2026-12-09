@@ -9,7 +9,6 @@ import { get } from "@/lib/api";
 import type { Order, PaginatedResponse } from "@/lib/types";
 import { formatPrice, formatDate, cn, STATUS_META } from "@/lib/utils";
 import { useAuth } from "@/store/auth";
-import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 
 function OrderRow({ order }: { order: Order }) {
@@ -78,7 +77,6 @@ export default function OrdersPage() {
 
   return (
     <>
-      <Navbar />
       <main className="min-h-screen bg-obsidian-950 pt-24 pb-20">
         <div className="max-w-2xl mx-auto px-6">
           <h1

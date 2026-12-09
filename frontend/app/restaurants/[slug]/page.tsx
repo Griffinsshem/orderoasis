@@ -8,7 +8,6 @@ import { get } from "@/lib/api";
 import type { Restaurant, MenuItem } from "@/lib/types";
 import { formatPrice, cn } from "@/lib/utils";
 import { useCart } from "@/store/cart";
-import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import toast from "react-hot-toast";
 
@@ -92,7 +91,6 @@ export default function RestaurantDetailPage() {
   if (isLoading) {
     return (
       <>
-        <Navbar />
         <main className="min-h-screen bg-obsidian-950 pt-24">
           <div className="max-w-4xl mx-auto px-6 animate-pulse space-y-6 py-12">
             <div className="h-64 bg-white/5 rounded-2xl" />
@@ -107,7 +105,6 @@ export default function RestaurantDetailPage() {
   if (isError || !restaurant) {
     return (
       <>
-        <Navbar />
         <main className="min-h-screen bg-obsidian-950 pt-24 flex items-center justify-center">
           <div className="text-center text-white/40">
             <p className="text-5xl mb-4">😕</p>
@@ -123,7 +120,6 @@ export default function RestaurantDetailPage() {
 
   return (
     <>
-      <Navbar />
       <main className="min-h-screen bg-obsidian-950 pt-20 pb-20">
         {/* Cover */}
         <div className="relative h-72 overflow-hidden">

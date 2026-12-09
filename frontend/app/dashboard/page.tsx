@@ -11,7 +11,6 @@ import { get, post, patch } from "@/lib/api";
 import type { Restaurant, MenuItem, Order, OrderStatus } from "@/lib/types";
 import { formatPrice, formatDate, cn, STATUS_META, getErrorMessage } from "@/lib/utils";
 import { useAuth } from "@/store/auth";
-import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import toast from "react-hot-toast";
 
@@ -209,7 +208,6 @@ export default function DashboardPage() {
   if (user && user.role !== "restaurant_owner" && user.role !== "admin") {
     return (
       <>
-        <Navbar />
         <main className="min-h-screen bg-obsidian-950 pt-24 flex items-center justify-center">
           <div className="text-center text-white/40">
             <AlertCircle size={40} className="mx-auto mb-3 text-red-400/60" />
@@ -225,7 +223,6 @@ export default function DashboardPage() {
   if (loadingRest) {
     return (
       <>
-        <Navbar />
         <main className="min-h-screen bg-obsidian-950 pt-24 px-6">
           <div className="max-w-5xl mx-auto space-y-4 py-8 animate-pulse">
             <div className="h-8 bg-white/5 rounded w-1/4" />
@@ -241,7 +238,6 @@ export default function DashboardPage() {
   if (!restaurant) {
     return (
       <>
-        <Navbar />
         <main className="min-h-screen bg-obsidian-950 pt-24 flex items-center justify-center">
           <div className="text-center space-y-4">
             <UtensilsCrossed size={40} className="mx-auto text-gold-400/50" />
@@ -265,7 +261,6 @@ export default function DashboardPage() {
 
   return (
     <>
-      <Navbar />
       <main className="min-h-screen bg-obsidian-950 pt-24 pb-20">
         <div className="max-w-5xl mx-auto px-6">
 

@@ -12,7 +12,6 @@ import { useAuth } from "@/store/auth";
 import { post } from "@/lib/api";
 import type { Order } from "@/lib/types";
 import { formatPrice } from "@/lib/utils";
-import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import toast from "react-hot-toast";
 
@@ -79,7 +78,6 @@ export default function CartPage() {
 
   return (
     <>
-      <Navbar />
       <main className="min-h-screen bg-obsidian-950 pt-24 pb-20">
         <div className="max-w-4xl mx-auto px-6">
           <h1

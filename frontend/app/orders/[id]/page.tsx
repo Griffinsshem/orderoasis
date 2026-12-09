@@ -6,7 +6,6 @@ import { ArrowLeft, Clock, MapPin, CheckCircle2 } from "lucide-react";
 import { get } from "@/lib/api";
 import type { Order } from "@/lib/types";
 import { formatPrice, formatDate, cn, STATUS_META } from "@/lib/utils";
-import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 
 const STEPS: Order["status"][] = [
@@ -71,7 +70,6 @@ export default function OrderDetailPage() {
   if (isLoading) {
     return (
       <>
-        <Navbar />
         <main className="min-h-screen bg-obsidian-950 pt-24 px-6">
           <div className="max-w-2xl mx-auto space-y-4 animate-pulse py-8">
             <div className="h-8 bg-white/5 rounded w-1/3" />
@@ -86,7 +84,6 @@ export default function OrderDetailPage() {
   if (isError || !order) {
     return (
       <>
-        <Navbar />
         <main className="min-h-screen bg-obsidian-950 pt-24 flex items-center justify-center">
           <div className="text-center text-white/40">
             <p className="text-5xl mb-4">😕</p>
@@ -107,7 +104,6 @@ export default function OrderDetailPage() {
 
   return (
     <>
-      <Navbar />
       <main className="min-h-screen bg-obsidian-950 pt-24 pb-20">
         <div className="max-w-2xl mx-auto px-6">
           {/* Header */}

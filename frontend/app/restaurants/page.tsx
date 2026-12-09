@@ -7,7 +7,6 @@ import { Search, SlidersHorizontal, X, ChevronDown, Star, Clock, Bike } from "lu
 import { get } from "@/lib/api";
 import type { Restaurant, PaginatedResponse } from "@/lib/types";
 import { formatPrice, cn } from "@/lib/utils";
-import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 
 /* ─── Skeleton ─────────────────────────────────────────────── */
@@ -139,7 +138,6 @@ export default function RestaurantsPage() {
 
   return (
     <>
-      <Navbar />
       <main className="min-h-screen bg-obsidian-950 pt-24 pb-20">
         {/* Hero band */}
         <section className="px-6 py-12 text-center relative overflow-hidden">
