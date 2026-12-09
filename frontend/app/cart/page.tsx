@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
 import { Trash2, Plus, Minus, MapPin } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -83,13 +82,11 @@ export default function CartPage() {
       <Navbar />
       <main className="min-h-screen bg-obsidian-950 pt-24 pb-20">
         <div className="max-w-4xl mx-auto px-6">
-          <motion.h1
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
+          <h1
             className="font-display font-bold text-3xl mb-8"
           >
             Your Cart
-          </motion.h1>
+          </h1>
 
           {cart.items.length === 0 ? (
             <div className="text-center py-24 text-white/30">
@@ -104,14 +101,9 @@ export default function CartPage() {
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
               {/* Items */}
               <div className="lg:col-span-3 space-y-3">
-                <AnimatePresence>
                   {cart.items.map(item => (
-                    <motion.div
+                    <div
                       key={item.menuItem.id}
-                      layout
-                      initial={{ opacity: 0, x: -16 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -16 }}
                       className="card-glass p-4 flex items-center gap-4"
                     >
                       <div className="flex-1 min-w-0">
@@ -146,9 +138,8 @@ export default function CartPage() {
                       >
                         <Trash2 size={14} />
                       </button>
-                    </motion.div>
+                    </div>
                   ))}
-                </AnimatePresence>
               </div>
 
               {/* Summary + address */}

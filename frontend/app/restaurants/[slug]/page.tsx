@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Star, Clock, Bike, Plus, ShoppingCart } from "lucide-react";
 import { get } from "@/lib/api";
 import type { Restaurant, MenuItem } from "@/lib/types";
@@ -25,9 +24,7 @@ function MenuItemCard({ item, restaurantId, restaurantName }: { item: MenuItem; 
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
+    <div
       className={cn(
         "card-glass p-4 flex gap-4 items-start",
         !item.is_available && "opacity-40 pointer-events-none"
@@ -62,7 +59,7 @@ function MenuItemCard({ item, restaurantId, restaurantName }: { item: MenuItem; 
           <Plus size={14} className="text-gold-400" />
         </button>
       )}
-    </motion.div>
+    </div>
   );
 }
 
@@ -219,12 +216,8 @@ export default function RestaurantDetailPage() {
           )}
 
           {/* Menu */}
-          <AnimatePresence mode="wait">
-            <motion.div
+            <div
               key={selectedCat ?? "all"}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
               className="grid grid-cols-1 sm:grid-cols-2 gap-4"
             >
               {visibleItems.length === 0 ? (
@@ -237,8 +230,7 @@ export default function RestaurantDetailPage() {
                   <MenuItemCard key={item.id} item={item} restaurantId={restaurant.id} restaurantName={restaurant.name} />
                 ))
               )}
-            </motion.div>
-          </AnimatePresence>
+            </div>
         </div>
       </main>
       <Footer />

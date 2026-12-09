@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { motion, AnimatePresence } from "framer-motion";
 import { Search, SlidersHorizontal, X, ChevronDown, Star, Clock, Bike } from "lucide-react";
 import { get } from "@/lib/api";
 import type { Restaurant, PaginatedResponse } from "@/lib/types";
@@ -29,14 +28,11 @@ function RestaurantCardSkeleton() {
 }
 
 /* ─── Restaurant Card ───────────────────────────────────────── */
-function RestaurantCard({ r, index }: { r: Restaurant; index: number }) {
+function RestaurantCard({ r }: { r: Restaurant }) {
   const router = useRouter();
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 24 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: index * 0.06 }}
+    <div
       onClick={() => router.push(`/restaurants/${r.slug}`)}
       className="card-glass overflow-hidden cursor-pointer group"
     >
@@ -47,7 +43,7 @@ function RestaurantCard({ r, index }: { r: Restaurant; index: number }) {
           <img
             src={r.cover_url}
             alt={r.name}
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className="w-full h-full object-cover"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center">
@@ -56,28 +52,26 @@ function RestaurantCard({ r, index }: { r: Restaurant; index: number }) {
         )}
         {/* Gradient overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-obsidian-950/80 via-transparent to-transparent" />
-
-        {/* Cuisine badge */}
-        {r.cuisine_type && (
-          <span className="absolute top-3 left-3 px-2 py-0.5 glass text-gold-400 text-[11px] font-semibold tracking-wider uppercase rounded-full border border-gold-500/20">
-            {r.cuisine_type}
-          </span>
-        )}
-
-        {/* Rating */}
-        {r.rating != null && (
-          <div className="absolute top-3 right-3 flex items-center gap-1 px-2 py-0.5 glass rounded-full">
-            <Star size={10} className="text-gold-400 fill-gold-400" />
-            <span className="text-xs font-semibold text-white">{r.rating.toFixed(1)}</span>
-          </div>
-        )}
       </div>
 
       {/* Body */}
       <div className="p-4">
-        <h3 className="font-display font-semibold text-base mb-1 group-hover:text-gold-400 transition-colors line-clamp-1">
-          {r.name}
-        </h3>
+        <div className="flex items-start justify-between gap-3 mb-1">
+          <h3 className="font-display font-semibold text-base group-hover:text-gold-400 transition-colors line-clamp-1">
+            {r.name}
+          </h3>
+          {r.rating != null && (
+            <span className="flex items-center gap-1 text-xs font-semibold shrink-0 mt-0.5">
+              <Star size={11} className="text-gold-400 fill-gold-400" />
+              {r.rating.toFixed(1)}
+            </span>
+          )}
+        </div>
+        {r.cuisine_type && (
+          <p className="text-gold-500/80 text-[11px] font-semibold tracking-wider uppercase mb-2">
+            {r.cuisine_type}
+          </p>
+        )}
         {r.description && (
           <p className="text-white/40 text-xs leading-relaxed line-clamp-2 mb-3">
             {r.description}
@@ -96,7 +90,7 @@ function RestaurantCard({ r, index }: { r: Restaurant; index: number }) {
           )}
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -109,7 +103,6 @@ const CUISINES = [
 /* ─── Page ──────────────────────────────────────────────────── */
 export default function RestaurantsPage() {
   const searchParams = useSearchParams();
-  const router = useRouter();
 
   const [search, setSearch]     = useState(searchParams.get("search") ?? "");
   const [cuisine, setCuisine]   = useState("All");
@@ -154,27 +147,19 @@ export default function RestaurantsPage() {
             className="absolute inset-0 opacity-20 pointer-events-none"
             style={{ background: "radial-gradient(ellipse 60% 50% at 50% 0%, rgba(245,158,11,0.15) 0%, transparent 70%)" }}
           />
-          <motion.h1
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
+          <h1
             className="font-display font-bold text-4xl sm:text-5xl mb-3"
           >
             Explore <span className="text-gradient-gold">Restaurants</span>
-          </motion.h1>
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.1 }}
+          </h1>
+          <p
             className="text-white/40 text-sm max-w-sm mx-auto mb-8"
           >
             From local favourites to hidden gems — Nairobi&rsquo;s best on one platform.
-          </motion.p>
+          </p>
 
           {/* Search bar */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.15 }}
+          <div
             className="max-w-xl mx-auto relative"
           >
             <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30 pointer-events-none" />
@@ -194,7 +179,7 @@ export default function RestaurantsPage() {
                 <X size={14} />
               </button>
             )}
-          </motion.div>
+          </div>
         </section>
 
         {/* Filters */}
@@ -229,12 +214,8 @@ export default function RestaurantsPage() {
                 <ChevronDown size={12} className={cn("transition-transform", filtersOpen && "rotate-180")} />
               </button>
 
-              <AnimatePresence>
                 {filtersOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 6, scale: 0.97 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                  <div
                     className="absolute right-0 mt-2 w-44 card-glass rounded-xl overflow-hidden z-10"
                   >
                     {[
@@ -256,9 +237,8 @@ export default function RestaurantsPage() {
                         {label}
                       </button>
                     ))}
-                  </motion.div>
+                  </div>
                 )}
-              </AnimatePresence>
             </div>
           </div>
         </section>
@@ -284,7 +264,7 @@ export default function RestaurantsPage() {
                       <p className="text-sm mt-1">Try a different search or cuisine</p>
                     </div>
                   )
-                  : restaurants.map((r, i) => <RestaurantCard key={r.id} r={r} index={i} />)
+                  : restaurants.map((r) => <RestaurantCard key={r.id} r={r} />)
               }
             </div>
           )}

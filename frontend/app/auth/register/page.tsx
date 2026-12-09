@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import { Eye, EyeOff, Mail, Lock, User } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -40,7 +39,11 @@ export default function RegisterPage() {
   const onSubmit = async (data: FormData) => {
     setLoading(true);
     try {
-      const { confirm: _, ...payload } = data;
+      const payload = {
+        full_name: data.full_name,
+        email:     data.email,
+        password:  data.password,
+      };
       const res = await post<AuthResponse>("/auth/register", payload);
       setUser(res.user);
       toast.success("Account created! Welcome to OrderOasis 🎉");
@@ -61,9 +64,7 @@ export default function RegisterPage() {
         style={{ background: "radial-gradient(ellipse 50% 60% at 50% 40%, rgba(245,158,11,0.07) 0%, transparent 70%)" }}
       />
 
-      <motion.div
-        initial={{ opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
+      <div
         className="w-full max-w-sm"
       >
         {/* Logo */}
@@ -167,7 +168,7 @@ export default function RegisterPage() {
             </Link>
           </p>
         </form>
-      </motion.div>
+      </div>
     </main>
   );
 }

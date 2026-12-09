@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "framer-motion";
 import { ArrowRight, Clock } from "lucide-react";
 import { get } from "@/lib/api";
 import type { Order, PaginatedResponse } from "@/lib/types";
@@ -13,15 +12,12 @@ import { useAuth } from "@/store/auth";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 
-function OrderRow({ order, index }: { order: Order; index: number }) {
+function OrderRow({ order }: { order: Order }) {
   const meta   = STATUS_META[order.status] ?? STATUS_META.pending;
   const router = useRouter();
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.06 }}
+    <div
       onClick={() => router.push(`/orders/${order.id}`)}
       className="card-glass p-5 cursor-pointer group hover:border-gold-500/20 transition-colors"
     >
@@ -59,7 +55,7 @@ function OrderRow({ order, index }: { order: Order; index: number }) {
           />
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -85,13 +81,11 @@ export default function OrdersPage() {
       <Navbar />
       <main className="min-h-screen bg-obsidian-950 pt-24 pb-20">
         <div className="max-w-2xl mx-auto px-6">
-          <motion.h1
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
+          <h1
             className="font-display font-bold text-3xl mb-8"
           >
             My Orders
-          </motion.h1>
+          </h1>
 
           {isLoading && (
             <div className="space-y-3">
@@ -112,7 +106,7 @@ export default function OrdersPage() {
 
           {!isLoading && orders.length > 0 && (
             <div className="space-y-3">
-              {orders.map((o, i) => <OrderRow key={o.id} order={o} index={i} />)}
+              {orders.map((o) => <OrderRow key={o.id} order={o} />)}
             </div>
           )}
         </div>

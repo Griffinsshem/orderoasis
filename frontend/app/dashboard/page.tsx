@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard, UtensilsCrossed, ShoppingBag,
   TrendingUp, ChevronRight, RefreshCw, Plus,
@@ -45,9 +44,7 @@ function StatCard({ label, value, sub, icon: Icon, gold }: {
   icon: React.ElementType; gold?: boolean;
 }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
+    <div
       className="card-glass p-5"
     >
       <div className="flex items-start justify-between mb-3">
@@ -60,7 +57,7 @@ function StatCard({ label, value, sub, icon: Icon, gold }: {
       </div>
       <p className={cn("font-display font-bold text-2xl", gold && "text-gradient-gold")}>{value}</p>
       {sub && <p className="text-white/30 text-xs mt-1">{sub}</p>}
-    </motion.div>
+    </div>
   );
 }
 
@@ -77,11 +74,7 @@ function OrderCard({
   const nextStatus = NEXT_STATUS[order.status];
 
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, x: -12 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: 12 }}
+    <div
       className="card-glass p-5"
     >
       <div className="flex items-start justify-between gap-3 mb-3">
@@ -119,7 +112,7 @@ function OrderCard({
           </button>
         )}
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -283,14 +276,12 @@ export default function DashboardPage() {
               <h1 className="font-display font-bold text-3xl">{restaurant.name}</h1>
             </div>
             {pendingOrders.length > 0 && (
-              <motion.div
-                animate={{ scale: [1, 1.05, 1] }}
-                transition={{ repeat: Infinity, duration: 2 }}
+              <div
                 className="glass-gold px-4 py-2 rounded-xl text-sm font-semibold text-gold-400 flex items-center gap-2"
               >
-                <span className="w-2 h-2 rounded-full bg-gold-400 animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-gold-400" />
                 {pendingOrders.length} new order{pendingOrders.length > 1 ? "s" : ""}
-              </motion.div>
+              </div>
             )}
           </div>
 
@@ -345,14 +336,10 @@ export default function DashboardPage() {
           </div>
 
           {/* Tab content */}
-          <AnimatePresence mode="wait">
             {/* OVERVIEW */}
             {tab === "overview" && (
-              <motion.div
+              <div
                 key="overview"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
                 className="grid md:grid-cols-2 gap-6"
               >
                 {/* Recent orders preview */}
@@ -403,16 +390,13 @@ export default function DashboardPage() {
                     <Edit2 size={12} /> Edit Restaurant
                   </button>
                 </div>
-              </motion.div>
+              </div>
             )}
 
             {/* ORDERS */}
             {tab === "orders" && (
-              <motion.div
+              <div
                 key="orders"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
               >
                 {loadingOrders ? (
                   <div className="space-y-3">
@@ -428,7 +412,6 @@ export default function DashboardPage() {
                   </div>
                 ) : (
                   <div className="grid md:grid-cols-2 gap-4">
-                    <AnimatePresence>
                       {activeOrders.map(order => (
                         <OrderCard
                           key={order.id}
@@ -437,19 +420,15 @@ export default function DashboardPage() {
                           advancing={advancingId === order.id}
                         />
                       ))}
-                    </AnimatePresence>
                   </div>
                 )}
-              </motion.div>
+              </div>
             )}
 
             {/* MENU */}
             {tab === "menu" && (
-              <motion.div
+              <div
                 key="menu"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
                 className="card-glass p-6"
               >
                 <div className="flex items-center justify-between mb-5">
@@ -488,9 +467,8 @@ export default function DashboardPage() {
                     ))}
                   </div>
                 )}
-              </motion.div>
+              </div>
             )}
-          </AnimatePresence>
         </div>
       </main>
       <Footer />

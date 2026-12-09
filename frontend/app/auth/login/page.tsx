@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import { Eye, EyeOff, Mail, Lock, ShieldCheck } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -60,9 +59,7 @@ export default function LoginPage() {
         style={{ background: "radial-gradient(ellipse 50% 60% at 50% 40%, rgba(245,158,11,0.07) 0%, transparent 70%)" }}
       />
 
-      <motion.div
-        initial={{ opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
+      <div
         className="w-full max-w-sm"
       >
         {/* Logo */}
@@ -122,9 +119,7 @@ export default function LoginPage() {
 
           {/* 2FA */}
           {needs2FA && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
+            <div
             >
               <label className="block text-xs text-white/50 mb-1.5 font-medium">
                 2-Factor Code
@@ -140,7 +135,7 @@ export default function LoginPage() {
                   className="w-full bg-white/5 border border-gold-500/30 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-gold-500/60 transition-colors tracking-widest"
                 />
               </div>
-            </motion.div>
+            </div>
           )}
 
           <button
@@ -158,7 +153,7 @@ export default function LoginPage() {
             </Link>
           </p>
         </form>
-      </motion.div>
+      </div>
     </main>
   );
 }
