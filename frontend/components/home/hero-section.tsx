@@ -38,7 +38,7 @@ export function HeroSection() {
   return (
     <section
       ref={heroRef}
-      className="relative min-h-screen flex flex-col overflow-hidden"
+      className="relative min-h-screen overflow-hidden"
     >
       {/* ── Background layers ── */}
       <div className="absolute inset-0 bg-obsidian-950" />
@@ -75,10 +75,10 @@ export function HeroSection() {
         }}
       />
 
-      {/* ── Main content — padded below 64 px navbar ── */}
+      {/* ── Main content — pt-20 clears the 64px fixed navbar ── */}
       <motion.div
         style={{ opacity }}
-        className="relative z-10 flex flex-col items-center justify-center flex-1 max-w-4xl mx-auto w-full px-6 pt-24 pb-20 text-center"
+        className="relative z-10 flex flex-col items-center text-center px-6 pt-32 pb-24 max-w-4xl mx-auto"
       >
         {/* Eyebrow pill */}
         <motion.div
@@ -133,7 +133,7 @@ export function HeroSection() {
           transition={{ duration: 0.55, delay: 0.2 }}
           className="text-white/50 text-lg sm:text-xl max-w-md mx-auto leading-relaxed mb-10"
         >
-          Nairobi's finest restaurants. Extraordinary flavours. Delivered with
+          Nairobi&apos;s finest restaurants. Extraordinary flavours. Delivered with
           precision to your door.
         </motion.p>
 
@@ -171,7 +171,7 @@ export function HeroSection() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55, delay: 0.42 }}
-          className="flex items-center justify-center gap-3 flex-wrap mb-14"
+          className="flex items-center justify-center gap-3 flex-wrap mb-8"
         >
           <Link href="/restaurants" className="btn-gold">
             Browse Restaurants
@@ -181,7 +181,7 @@ export function HeroSection() {
           </Link>
         </motion.div>
 
-        {/* Social proof badges — inline, below CTAs */}
+        {/* Social proof chips — inline, centered, no absolute positioning */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
@@ -204,7 +204,7 @@ export function HeroSection() {
         </motion.div>
       </motion.div>
 
-      {/* Scroll indicator */}
+      {/* Scroll indicator — pinned to bottom of section */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
