@@ -38,7 +38,7 @@ export function Footer() {
     <footer className="border-t border-white/5 bg-obsidian-950/80 backdrop-blur-sm">
       <div className="max-w-7xl mx-auto px-6 pt-16 pb-10">
         {/* Top row */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-10 mb-12">
+        <div className="grid grid-cols-1 md:grid-cols-6 gap-10 mb-12">
           {/* Brand col */}
           <div className="md:col-span-2 space-y-4">
             <Link href="/" className="inline-flex items-center gap-2">

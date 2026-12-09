@@ -8,12 +8,12 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { post } from "@/lib/api";
-import type { AuthResponse } from "@/lib/types";
-import { useAuth } from "@/store/auth";
+import { getErrorMessage } from "@/lib/utils";
 import toast from "react-hot-toast";
 
 const schema = z.object({
-  full_name: z.string().min(2, "Full name required"),
+  first_name: z.string().trim().min(1, "First name required").max(50),
+  last_name:  z.string().trim().min(1, "Last name required").max(50),
   email:     z.string().email("Invalid email"),
   password:  z.string().min(8, "Minimum 8 characters")
               .regex(/[A-Z]/, "Need at least one uppercase letter")
@@ -28,7 +28,6 @@ type FormData = z.infer<typeof schema>;
 
 export default function RegisterPage() {
   const router   = useRouter();
-  const setUser  = useAuth(s => s.setUser);
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -39,18 +38,17 @@ export default function RegisterPage() {
   const onSubmit = async (data: FormData) => {
     setLoading(true);
     try {
-      const payload = {
-        full_name: data.full_name,
-        email:     data.email,
-        password:  data.password,
-      };
-      const res = await post<AuthResponse>("/auth/register", payload);
-      setUser(res.user);
-      toast.success("Account created! Welcome to OrderOasis 🎉");
-      router.push("/restaurants");
+      await post("/auth/register", {
+        first_name:       data.first_name,
+        last_name:        data.last_name,
+        email:            data.email,
+        password:         data.password,
+        password_confirm: data.confirm,
+      });
+      toast.success("Account created! Please sign in.");
+      router.push("/auth/login");
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? "";
-      toast.error(msg || "Registration failed. Please try again.");
+      toast.error(getErrorMessage(err) || "Registration failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -82,20 +80,33 @@ export default function RegisterPage() {
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="card-glass p-6 space-y-4">
-          {/* Full name */}
-          <div>
-            <label className="block text-xs text-white/50 mb-1.5 font-medium">Full Name</label>
-            <div className="relative">
-              <User size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" />
-              <input
-                {...register("full_name")}
-                type="text"
-                autoComplete="name"
-                placeholder="Your name"
-                className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-gold-500/50 transition-colors"
-              />
+          {/* Name */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs text-white/50 mb-1.5 font-medium">First Name</label>
+              <div className="relative">
+                <User size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" />
+                <input
+                  {...register("first_name")}
+                  type="text"
+                  autoComplete="given-name"
+                  placeholder="Jane"
+                  className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-3 py-2.5 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-gold-500/50 transition-colors"
+                />
+              </div>
+              {errors.first_name && <p className="text-red-400 text-xs mt-1">{errors.first_name.message}</p>}
             </div>
-            {errors.full_name && <p className="text-red-400 text-xs mt-1">{errors.full_name.message}</p>}
+            <div>
+              <label className="block text-xs text-white/50 mb-1.5 font-medium">Last Name</label>
+              <input
+                {...register("last_name")}
+                type="text"
+                autoComplete="family-name"
+                placeholder="Doe"
+                className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-gold-500/50 transition-colors"
+              />
+              {errors.last_name && <p className="text-red-400 text-xs mt-1">{errors.last_name.message}</p>}
+            </div>
           </div>
 
           {/* Email */}

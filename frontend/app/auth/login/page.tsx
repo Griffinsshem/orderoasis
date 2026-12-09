@@ -7,8 +7,9 @@ import { Eye, EyeOff, Mail, Lock, ShieldCheck } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { post } from "@/lib/api";
-import type { AuthResponse } from "@/lib/types";
+import { get, post } from "@/lib/api";
+import type { AuthResponse, User } from "@/lib/types";
+import { getErrorMessage, userFirstName } from "@/lib/utils";
 import { useAuth } from "@/store/auth";
 import toast from "react-hot-toast";
 
@@ -34,18 +35,25 @@ export default function LoginPage() {
   const onSubmit = async (data: FormData) => {
     setLoading(true);
     try {
-      const res = await post<AuthResponse>("/auth/login", data);
-      setUser(res.user);
-      toast.success(`Welcome back, ${res.user.full_name ?? res.user.email}!`);
+      if (needs2FA) {
+        await post("/auth/2fa/verify", { code: (data.totp_code ?? "").trim() });
+      } else {
+        const res = await post<AuthResponse>("/auth/login", {
+          email: data.email,
+          password: data.password,
+        });
+        if (res.requires_2fa) {
+          setNeeds2FA(true);
+          toast("Enter your 2-factor code", { icon: "🔐" });
+          return;
+        }
+      }
+      const user = await get<User>("/auth/me");
+      setUser(user);
+      toast.success(`Welcome back, ${userFirstName(user)}!`);
       router.push("/restaurants");
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? "";
-      if (msg.includes("2FA") || msg.includes("TOTP")) {
-        setNeeds2FA(true);
-        toast("Enter your 2-factor code", { icon: "🔐" });
-      } else {
-        toast.error(msg || "Invalid credentials");
-      }
+      toast.error(getErrorMessage(err) || "Invalid credentials");
     } finally {
       setLoading(false);
     }

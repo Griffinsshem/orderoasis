@@ -79,7 +79,7 @@ function RestaurantCard({ r }: { r: Restaurant }) {
 }
 
 export function FeaturedRestaurants() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["restaurants", "featured"],
     queryFn: () => get<PaginatedResponse<Restaurant>>("/restaurants?per_page=6"),
   });
@@ -113,6 +113,11 @@ export function FeaturedRestaurants() {
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="card-glass rounded-2xl h-72 animate-pulse" />
             ))}
+          </div>
+        ) : isError ? (
+          <div className="text-center py-16 space-y-4">
+            <p className="text-white/50">We couldn&apos;t load restaurants right now.</p>
+            <button onClick={() => refetch()} className="btn-ghost">Try again</button>
           </div>
         ) : restaurants.length === 0 ? (
           <p className="text-white/40 text-center py-16">

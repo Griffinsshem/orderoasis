@@ -5,12 +5,13 @@
 export interface User {
   id: string;
   email: string;
-  full_name: string;
-  phone: string | null;
+  first_name: string;
+  last_name?: string;
+  phone?: string | null;
   role: "customer" | "restaurant_owner" | "driver" | "admin";
-  is_verified: boolean;
-  avatar_url: string | null;
-  created_at: string;
+  is_email_verified?: boolean;
+  totp_enabled?: boolean;
+  created_at?: string;
 }
 
 export interface Restaurant {
@@ -123,8 +124,9 @@ export interface PaginatedResponse<T> {
 }
 
 export interface AuthResponse {
-  user: User;
-  message: string;
+  user?: User;
+  message?: string;
+  requires_2fa?: boolean;
 }
 
 export interface ApiError {

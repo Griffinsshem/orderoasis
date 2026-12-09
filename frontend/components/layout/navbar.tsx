@@ -7,7 +7,7 @@ import { ShoppingBag, Menu, X, User, LogOut, ChefHat, LayoutDashboard } from "lu
 import { useCart } from "@/store/cart";
 import { useAuth } from "@/store/auth";
 import { post } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { cn, userFirstName, userInitial } from "@/lib/utils";
 import toast from "react-hot-toast";
 
 const NAV_LINKS = [
@@ -118,11 +118,11 @@ export function Navbar() {
                 >
                   <div className="w-6 h-6 rounded-full bg-gold-shimmer flex items-center justify-center">
                     <span className="text-[11px] font-bold text-obsidian-950">
-                      {user.full_name[0].toUpperCase()}
+                      {userInitial(user)}
                     </span>
                   </div>
                   <span className="text-sm text-white/70 group-hover:text-white">
-                    {user.full_name.split(" ")[0]}
+                    {userFirstName(user)}
                   </span>
                 </button>
 

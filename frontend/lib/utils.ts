@@ -41,8 +41,17 @@ export function ratingToStars(rating: number): string {
 /** Extract axios error message */
 export function getErrorMessage(err: unknown): string {
   if (err && typeof err === "object" && "response" in err) {
-    const e = err as { response?: { data?: { error?: string } } };
-    return e.response?.data?.error ?? "An error occurred.";
+    const e = err as {
+      response?: { data?: { error?: string; message?: string; errors?: Record<string, unknown> } };
+    };
+    const d = e.response?.data;
+    if (d?.error) return d.error;
+    if (d?.message) return d.message;
+    if (d?.errors) {
+      const first = Object.values(d.errors).flat()[0];
+      if (typeof first === "string") return first;
+    }
+    return "An error occurred.";
   }
   if (err instanceof Error) return err.message;
   return "An error occurred.";
@@ -61,3 +70,11 @@ export const STATUS_META: Record<
   delivered:  { label: "Delivered",   color: "text-emerald-400",bg: "bg-emerald-400/10"},
   cancelled:  { label: "Cancelled",   color: "text-red-400",    bg: "bg-red-400/10"    },
 };
+
+/** Display helpers that tolerate partially-populated or stale persisted users. */
+export function userFirstName(u: { first_name?: string; email: string }): string {
+  return u.first_name?.trim() || u.email.split("@")[0];
+}
+export function userInitial(u: { first_name?: string; email: string }): string {
+  return userFirstName(u)[0]?.toUpperCase() ?? "?";
+}

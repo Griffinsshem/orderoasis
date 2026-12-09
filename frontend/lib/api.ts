@@ -22,7 +22,13 @@ api.interceptors.response.use(
   async (error) => {
     const status = error.response?.status;
 
-    if (status === 401) {
+    const url: string = error.config?.url ?? "";
+    // Auth endpoints (login, 2FA, refresh…) return 401 for bad credentials;
+    // refreshing/redirecting there would swallow the error message.
+    const isAuthCall = url.startsWith("/auth/");
+
+    if (status === 401 && !isAuthCall && !error.config?._retried) {
+      error.config._retried = true;
       // Try to refresh once
       try {
         await api.post("/auth/refresh");
