@@ -39,6 +39,7 @@ def create_app(env: str | None = None) -> Flask:
     logger.info("Starting OrderOasis", extra={"env": env})
 
     app = Flask(__name__)
+    app.url_map.strict_slashes = False  # accept /restaurants and /restaurants/ without a 308 redirect
     app.config.from_object(config_class)
 
     # ------------------------------------------------------------------ #
