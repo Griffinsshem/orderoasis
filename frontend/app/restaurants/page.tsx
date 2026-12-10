@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Search, SlidersHorizontal, X, ChevronDown, Star, Clock, Bike } from "lucide-react";
@@ -100,7 +100,7 @@ const CUISINES = [
 ];
 
 /* ─── Page ──────────────────────────────────────────────────── */
-export default function RestaurantsPage() {
+function RestaurantsContent() {
   const searchParams = useSearchParams();
 
   const [search, setSearch]     = useState(searchParams.get("search") ?? "");
@@ -290,5 +290,13 @@ export default function RestaurantsPage() {
       </main>
       <Footer />
     </>
+  );
+}
+
+export default function RestaurantsPage() {
+  return (
+    <Suspense fallback={null}>
+      <RestaurantsContent />
+    </Suspense>
   );
 }
