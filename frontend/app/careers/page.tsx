@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { StaticPage } from "@/components/layout/static-page";
 
-export const metadata: Metadata = { title: "Careers — OrderOasis" };
+export const metadata: Metadata = { title: "Careers" };
 
 export default function CareersPage() {
   return (

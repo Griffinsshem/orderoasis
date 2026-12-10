@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Playfair_Display, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { Navbar } from "@/components/layout/navbar";
 import { CartDrawer } from "@/components/cart/cart-drawer";
+import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from "@/lib/site";
 
 const displayFont = Playfair_Display({
   subsets: ["latin"],
@@ -26,21 +27,25 @@ const monoFont = JetBrains_Mono({
   weight: ["400", "500"],
 });
 
+export const viewport: Viewport = {
+  themeColor: "#04040a",
+};
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "OrderOasis — Premium Food Delivery",
     template: "%s | OrderOasis",
   },
-  description:
-    "Experience culinary excellence delivered to your door. OrderOasis brings Nairobi's finest restaurants straight to you.",
+  description: SITE_DESCRIPTION,
   keywords: ["food delivery", "nairobi", "restaurants", "premium", "orderoasis"],
   authors: [{ name: "OrderOasis" }],
   creator: "OrderOasis",
   openGraph: {
     type: "website",
     locale: "en_KE",
-    url: "https://orderoasis.com",
-    siteName: "OrderOasis",
+    url: SITE_URL,
+    siteName: SITE_NAME,
     title: "OrderOasis — Premium Food Delivery",
     description: "Experience culinary excellence delivered to your door.",
   },
@@ -53,7 +58,6 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
-  themeColor: "#04040a",
 };
 
 export default function RootLayout({

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { StaticPage } from "@/components/layout/static-page";
 
-export const metadata: Metadata = { title: "Partner with us — OrderOasis" };
+export const metadata: Metadata = { title: "Partner with us" };
 
 export default function PartnerPage() {
   return (
