@@ -19,6 +19,20 @@ from app.models.review import Review
 from datetime import datetime, timezone, timedelta
 import uuid
 
+def _refuse_remote_database():
+    """seed() DROPS EVERY TABLE. Never let it run against a hosted database by accident."""
+    from urllib.parse import urlparse
+    url = os.environ.get("DATABASE_URL", "")
+    host = (urlparse(url).hostname or "localhost").lower()
+    local = host in ("localhost", "127.0.0.1", "::1", "")
+    if not local and os.environ.get("ALLOW_REMOTE_SEED") != "1":
+        sys.exit(
+            f"Refusing to seed: DATABASE_URL points at a remote host ({host}).\n"
+            "seed.py deletes ALL data. If you really mean it, re-run with ALLOW_REMOTE_SEED=1."
+        )
+
+
+_refuse_remote_database()
 app = create_app()
 
 HOURS = {

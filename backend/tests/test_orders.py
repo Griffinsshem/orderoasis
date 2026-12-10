@@ -1,223 +1,142 @@
-"""Tests for order placement, retrieval, and status transitions."""
-import pytest
-from tests.conftest import make_user, make_order, login, auth_headers
+"""Placing orders, order visibility and the status state machine."""
+from app.extensions import db
+from app.models.order import Order
+from tests.conftest import place_order_payload
 
-
-DELIVERY_ADDRESS = {
-    "street": "10 Test Avenue",
-    "city": "Nairobi",
-    "country": "Kenya",
-    "latitude": None,
-    "longitude": None,
-    "instructions": None,
-}
-
-STATUS_CHAIN = [
-    "pending", "confirmed", "preparing", "ready", "picked_up", "delivered",
-]
-
-
-# ---------------------------------------------------------------------------
-# Place order
-# ---------------------------------------------------------------------------
 
 class TestPlaceOrder:
-    def test_customer_can_place_order(self, client, db, customer, restaurant, menu_item):
-        token = login(client, customer.email)
-        resp = client.post("/api/orders", json={
-            "restaurant_id": restaurant.id,
-            "items": [{"menu_item_id": menu_item.id, "quantity": 2}],
-            "delivery_address": DELIVERY_ADDRESS,
-        }, headers=auth_headers(token))
-        assert resp.status_code == 201
-        data = resp.get_json()
-        assert data["status"] == "pending"
-        assert data["restaurant_id"] == restaurant.id
-        assert len(data["items"]) == 1
-        assert data["items"][0]["quantity"] == 2
-
-    def test_order_requires_auth(self, client, db, restaurant, menu_item):
-        resp = client.post("/api/orders", json={
-            "restaurant_id": restaurant.id,
-            "items": [{"menu_item_id": menu_item.id, "quantity": 1}],
-            "delivery_address": DELIVERY_ADDRESS,
-        })
+    def test_requires_login(self, api, restaurant, menu_item):
+        resp = api.post("/api/v1/orders/", place_order_payload(restaurant, [(menu_item, 1)]))
         assert resp.status_code == 401
 
-    def test_order_missing_items_rejected(self, client, db, customer, restaurant):
-        token = login(client, customer.email)
-        resp = client.post("/api/orders", json={
-            "restaurant_id": restaurant.id,
-            "items": [],
-            "delivery_address": DELIVERY_ADDRESS,
-        }, headers=auth_headers(token))
-        assert resp.status_code == 422
+    def test_totals_use_restaurant_fee_and_16_percent_vat(self, api, customer, restaurant, menu_item):
+        api.login(customer.email)
+        resp = api.post("/api/v1/orders/", place_order_payload(restaurant, [(menu_item, 2)]))
+        assert resp.status_code == 201, resp.get_json()
+        body = resp.get_json()
+        # subtotal 1000, delivery 50, VAT 16% of (1000 + 50) = 168
+        assert body["subtotal"] == 1000.0
+        assert body["delivery_fee"] == 50.0
+        assert body["tax_amount"] == 168.0
+        assert body["total_amount"] == 1218.0
+        assert body["status"] == "pending"
+        assert body["items"][0]["name_snapshot"] == "Nyama Choma"
 
-    def test_order_nonexistent_menu_item_rejected(self, client, db, customer, restaurant):
-        token = login(client, customer.email)
-        resp = client.post("/api/orders", json={
-            "restaurant_id": restaurant.id,
-            "items": [{"menu_item_id": "00000000-0000-0000-0000-000000000000", "quantity": 1}],
-            "delivery_address": DELIVERY_ADDRESS,
-        }, headers=auth_headers(token))
-        assert resp.status_code in (404, 422)
+    def test_price_is_snapshotted(self, api, customer, restaurant, menu_item):
+        api.login(customer.email)
+        order_id = api.post(
+            "/api/v1/orders/", place_order_payload(restaurant, [(menu_item, 1), (menu_item, 1)])
+        ).get_json()["id"]
+        menu_item.price = 9999
+        db.session.commit()
+        body = api.get(f"/api/v1/orders/{order_id}").get_json()
+        assert body["items"][0]["price_snapshot"] == 500.0
 
-    def test_order_zero_quantity_rejected(self, client, db, customer, restaurant, menu_item):
-        token = login(client, customer.email)
-        resp = client.post("/api/orders", json={
-            "restaurant_id": restaurant.id,
-            "items": [{"menu_item_id": menu_item.id, "quantity": 0}],
-            "delivery_address": DELIVERY_ADDRESS,
-        }, headers=auth_headers(token))
-        assert resp.status_code == 422
+    def test_below_minimum_is_rejected(self, api, customer, restaurant, make_item):
+        cheap = make_item(restaurant, "Soda", 50)
+        api.login(customer.email)
+        resp = api.post("/api/v1/orders/", place_order_payload(restaurant, [(cheap, 1)]))
+        assert resp.status_code == 400
+        assert "Minimum" in resp.get_json()["error"]
 
-    def test_order_response_includes_snapshots(self, client, db, customer, restaurant, menu_item):
-        token = login(client, customer.email)
-        resp = client.post("/api/orders", json={
-            "restaurant_id": restaurant.id,
-            "items": [{"menu_item_id": menu_item.id, "quantity": 1}],
-            "delivery_address": DELIVERY_ADDRESS,
-        }, headers=auth_headers(token))
-        assert resp.status_code == 201
-        item = resp.get_json()["items"][0]
-        assert "name_snapshot" in item
-        assert "price_snapshot" in item
-        assert item["name_snapshot"] == menu_item.name
-        assert item["price_snapshot"] == menu_item.price
+    def test_closed_restaurant_is_rejected(self, api, customer, restaurant, menu_item):
+        restaurant.is_open = False
+        db.session.commit()
+        api.login(customer.email)
+        resp = api.post("/api/v1/orders/", place_order_payload(restaurant, [(menu_item, 1)]))
+        assert resp.status_code == 400
 
-    def test_order_total_calculated_correctly(self, client, db, customer, restaurant, menu_item):
-        quantity = 3
-        token = login(client, customer.email)
-        resp = client.post("/api/orders", json={
-            "restaurant_id": restaurant.id,
-            "items": [{"menu_item_id": menu_item.id, "quantity": quantity}],
-            "delivery_address": DELIVERY_ADDRESS,
-        }, headers=auth_headers(token))
-        assert resp.status_code == 201
-        data = resp.get_json()
-        expected = menu_item.price * quantity + restaurant.delivery_fee
-        assert data["total_amount"] == expected
+    def test_item_from_another_restaurant_is_rejected(
+        self, api, customer, restaurant, other_owner, make_restaurant, make_item
+    ):
+        elsewhere = make_item(make_restaurant(other_owner, "Elsewhere"), "Foreign", 900)
+        api.login(customer.email)
+        resp = api.post("/api/v1/orders/", place_order_payload(restaurant, [(elsewhere, 1)]))
+        assert resp.status_code == 400
+        assert Order.query.count() == 0
 
+    def test_unavailable_item_is_rejected(self, api, customer, restaurant, make_item):
+        gone = make_item(restaurant, "Gone", 900, is_available=False)
+        api.login(customer.email)
+        assert api.post("/api/v1/orders/", place_order_payload(restaurant, [(gone, 1)])).status_code == 400
 
-# ---------------------------------------------------------------------------
-# List / get orders
-# ---------------------------------------------------------------------------
+    def test_invalid_quantity_is_rejected(self, api, customer, restaurant, menu_item):
+        api.login(customer.email)
+        for qty in (0, -1, 51):
+            resp = api.post("/api/v1/orders/", place_order_payload(restaurant, [(menu_item, qty)]))
+            assert resp.status_code == 422, qty
 
-class TestGetOrders:
-    def test_customer_sees_own_orders(self, client, db, customer, pending_order):
-        token = login(client, customer.email)
-        resp = client.get("/api/orders", headers=auth_headers(token))
-        assert resp.status_code == 200
-        ids = [o["id"] for o in resp.get_json()]
-        assert pending_order.id in ids
-
-    def test_customer_cannot_see_others_orders(self, client, db, customer, owner,
-                                                restaurant, menu_item):
-        other = make_user(db, email="other@test.com", role="customer")
-        other_order = make_order(db, other, restaurant, [
-            {"menu_item_id": menu_item.id, "quantity": 1,
-             "unit_price": menu_item.price, "name_snapshot": menu_item.name}
-        ])
-        token = login(client, customer.email)
-        resp = client.get("/api/orders", headers=auth_headers(token))
-        assert resp.status_code == 200
-        ids = [o["id"] for o in resp.get_json()]
-        assert other_order.id not in ids
-
-    def test_get_order_by_id_own(self, client, db, customer, pending_order):
-        token = login(client, customer.email)
-        resp = client.get(f"/api/orders/{pending_order.id}", headers=auth_headers(token))
-        assert resp.status_code == 200
-        assert resp.get_json()["id"] == pending_order.id
-
-    def test_get_order_by_id_unauthorized(self, client, db, owner, pending_order):
-        # Different user should not be able to fetch another customer's order
-        token = login(client, owner.email)
-        resp = client.get(f"/api/orders/{pending_order.id}", headers=auth_headers(token))
-        assert resp.status_code in (403, 404)
-
-    def test_get_nonexistent_order(self, client, db, customer):
-        token = login(client, customer.email)
-        resp = client.get(
-            "/api/orders/00000000-0000-0000-0000-000000000000",
-            headers=auth_headers(token),
-        )
-        assert resp.status_code == 404
-
-    def test_orders_require_auth(self, client, db):
-        resp = client.get("/api/orders")
-        assert resp.status_code == 401
+    def test_empty_order_is_rejected(self, api, customer, restaurant):
+        api.login(customer.email)
+        assert api.post("/api/v1/orders/", place_order_payload(restaurant, [])).status_code == 422
 
 
-# ---------------------------------------------------------------------------
-# Status transitions
-# ---------------------------------------------------------------------------
+class TestOrderVisibility:
+    def test_customer_lists_only_own_orders(self, api, customer, other_customer, restaurant, order):
+        api.login(other_customer.email)
+        assert api.get("/api/v1/orders/").get_json()["total"] == 0
+        api2 = api
+        api2.login(customer.email)
+        assert api2.get("/api/v1/orders/").get_json()["total"] == 1
 
-class TestOrderStatusTransitions:
-    def test_owner_can_advance_status(self, client, db, owner, pending_order):
-        token = login(client, owner.email)
-        resp = client.patch(
-            f"/api/orders/{pending_order.id}/status",
-            json={"status": "confirmed"},
-            headers=auth_headers(token),
-        )
-        assert resp.status_code == 200
-        assert resp.get_json()["status"] == "confirmed"
+    def test_customer_cannot_read_someone_elses_order(self, api, other_customer, order):
+        api.login(other_customer.email)
+        assert api.get(f"/api/v1/orders/{order.id}").status_code == 403
 
-    def test_customer_cannot_advance_status(self, client, db, customer, pending_order):
-        token = login(client, customer.email)
-        resp = client.patch(
-            f"/api/orders/{pending_order.id}/status",
-            json={"status": "confirmed"},
-            headers=auth_headers(token),
-        )
-        assert resp.status_code in (403, 401)
+    def test_owner_of_the_restaurant_can_read_the_order(self, api, owner, order):
+        api.login(owner.email)
+        assert api.get(f"/api/v1/orders/{order.id}").status_code == 200
 
-    def test_invalid_transition_rejected(self, client, db, owner, pending_order):
-        # Cannot jump from pending straight to delivered
-        token = login(client, owner.email)
-        resp = client.patch(
-            f"/api/orders/{pending_order.id}/status",
-            json={"status": "delivered"},
-            headers=auth_headers(token),
-        )
-        assert resp.status_code == 422
+    def test_unrelated_owner_cannot_read_the_order(self, api, other_owner, order):
+        api.login(other_owner.email)
+        assert api.get(f"/api/v1/orders/{order.id}").status_code == 403
 
-    def test_cannot_transition_cancelled_order(self, client, db, owner, restaurant,
-                                               customer, menu_item):
-        cancelled = make_order(db, customer, restaurant, [
-            {"menu_item_id": menu_item.id, "quantity": 1,
-             "unit_price": menu_item.price, "name_snapshot": menu_item.name}
-        ], status="cancelled")
-        token = login(client, owner.email)
-        resp = client.patch(
-            f"/api/orders/{cancelled.id}/status",
-            json={"status": "confirmed"},
-            headers=auth_headers(token),
-        )
-        assert resp.status_code == 422
 
-    def test_customer_can_cancel_pending_order(self, client, db, customer, pending_order):
-        token = login(client, customer.email)
-        resp = client.patch(
-            f"/api/orders/{pending_order.id}/status",
-            json={"status": "cancelled"},
-            headers=auth_headers(token),
-        )
-        # Accept 200 or 403 depending on business rules
-        assert resp.status_code in (200, 403)
+class TestStatusTransitions:
+    def _set(self, api, order, status):
+        return api.patch(f"/api/v1/orders/{order.id}/status", {"status": status})
 
-    def test_status_update_persisted(self, client, db, owner, pending_order):
-        token = login(client, owner.email)
-        client.patch(
-            f"/api/orders/{pending_order.id}/status",
-            json={"status": "confirmed"},
-            headers=auth_headers(token),
-        )
-        # Re-fetch and check
-        resp = client.get(
-            f"/api/orders/{pending_order.id}",
-            headers=auth_headers(login(client, owner.email)),
-        )
-        if resp.status_code == 200:
-            assert resp.get_json()["status"] == "confirmed"
+    def test_owner_advances_through_the_whole_flow(self, api, owner, order):
+        api.login(owner.email)
+        for status in ("confirmed", "preparing", "out_for_delivery", "delivered"):
+            resp = self._set(api, order, status)
+            assert resp.status_code == 200, (status, resp.get_json())
+            assert resp.get_json()["status"] == status
+
+    def test_cannot_skip_steps(self, api, owner, order):
+        api.login(owner.email)
+        assert self._set(api, order, "delivered").status_code == 400
+
+    def test_unknown_status_is_rejected(self, api, owner, order):
+        api.login(owner.email)
+        assert self._set(api, order, "teleported").status_code == 422
+
+    def test_other_owner_cannot_touch_the_order(self, api, other_owner, order):
+        api.login(other_owner.email)
+        assert self._set(api, order, "confirmed").status_code == 404
+
+    def test_customer_can_cancel_a_pending_order(self, api, customer, order):
+        api.login(customer.email)
+        resp = self._set(api, order, "cancelled")
+        assert resp.status_code == 200 and resp.get_json()["status"] == "cancelled"
+
+    def test_customer_cannot_confirm_their_own_order(self, api, customer, order):
+        api.login(customer.email)
+        assert self._set(api, order, "confirmed").status_code == 403
+
+    def test_other_customer_cannot_cancel_it(self, api, other_customer, order):
+        api.login(other_customer.email)
+        assert self._set(api, order, "cancelled").status_code == 404
+
+    def test_customer_cannot_cancel_after_preparation_starts(self, api, customer, owner, order):
+        owner_api = api
+        owner_api.login(owner.email)
+        self._set(owner_api, order, "confirmed")
+        self._set(owner_api, order, "preparing")
+        owner_api.post("/api/v1/auth/logout")
+        owner_api.login(customer.email)
+        assert self._set(owner_api, order, "cancelled").status_code == 400
+
+    def test_admin_can_transition(self, api, admin, order):
+        api.login(admin.email)
+        assert self._set(api, order, "confirmed").status_code == 200

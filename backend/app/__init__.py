@@ -41,6 +41,8 @@ def create_app(env: str | None = None) -> Flask:
     app = Flask(__name__)
     app.url_map.strict_slashes = False  # accept /restaurants and /restaurants/ without a 308 redirect
     app.config.from_object(config_class)
+    from app.redis_client import get_redis_url
+    app.config["RATELIMIT_STORAGE_URI"] = get_redis_url(env) or "memory://"
 
     # Behind Vercel + Render proxies the real client IP is in X-Forwarded-For.
     # Without this every user shares one IP and one rate-limit bucket.
@@ -95,6 +97,9 @@ def create_app(env: str | None = None) -> Flask:
     app.register_blueprint(restaurants_bp)
     app.register_blueprint(orders_bp)
     app.register_blueprint(users_bp)
+
+    from app.cli import register_cli
+    register_cli(app)
 
     # ------------------------------------------------------------------ #
     # Security headers

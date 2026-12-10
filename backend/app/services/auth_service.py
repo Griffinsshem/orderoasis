@@ -176,9 +176,10 @@ def issue_tokens(user: User) -> dict:
 def blocklist_jti(jti: str, exp: int) -> None:
     """Add a JTI to Redis blocklist until its expiry."""
     try:
-        import redis as redis_lib
-        redis_url = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
-        r = redis_lib.from_url(redis_url, decode_responses=True)
+        from app.redis_client import get_redis
+        r = get_redis()
+        if r is None:
+            return
         ttl = max(1, exp - int(datetime.now(timezone.utc).timestamp()))
         r.setex(f"jwt_blocklist:{jti}", ttl, "1")
     except Exception as exc:

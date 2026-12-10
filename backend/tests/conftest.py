@@ -1,212 +1,229 @@
-"""Pytest configuration and shared fixtures for OrderOasis backend tests."""
-import pytest
+"""Shared pytest fixtures for the OrderOasis backend.
+
+Tests run against a real PostgreSQL database (the models use JSONB, native
+UUID and enum types, so SQLite cannot stand in for it). Point TEST_DATABASE_URL
+at an empty database; every test starts with all tables truncated.
+"""
+import os
 import uuid
-from datetime import datetime, timezone
+
+import bcrypt
+import pytest
+
+os.environ["FLASK_ENV"] = "testing"  # keeps Redis out of the tests
 
 from app import create_app
 from app.extensions import db as _db
-from app.models.user import User
+from app.models.menu import MenuItem
+from app.models.order import Order, OrderItem, OrderStatus
 from app.models.restaurant import Restaurant
-from app.models.menu_item import MenuItem
-from app.models.order import Order, OrderItem
+from app.models.user import User, UserRole
 
+PASSWORD = "Str0ng!Passw0rd"
+# Hash once at import time. Bcrypt at production cost makes the suite crawl.
+_PASSWORD_HASH = bcrypt.hashpw(PASSWORD.encode(), bcrypt.gensalt(rounds=4)).decode()
 
-# ---------------------------------------------------------------------------
-# App / DB fixtures
-# ---------------------------------------------------------------------------
+BASE_URL = "https://localhost"  # auth cookies are Secure, so tests speak HTTPS
+
 
 @pytest.fixture(scope="session")
 def app():
-    """Create application with in-memory SQLite for the test session."""
-    test_config = {
-        "TESTING": True,
-        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
-        "SQLALCHEMY_TRACK_MODIFICATIONS": False,
-        "JWT_SECRET_KEY": "test-secret-key-not-for-production",
-        "JWT_TOKEN_LOCATION": ["headers"],   # simpler than cookies in tests
-        "BCRYPT_LOG_ROUNDS": 4,              # faster hashing in tests
-        "RATELIMIT_ENABLED": False,
-        "WTF_CSRF_ENABLED": False,
-    }
-    application = create_app(test_config)
+    application = create_app("testing")
     with application.app_context():
+        _db.drop_all()
         _db.create_all()
         yield application
+        _db.session.remove()
         _db.drop_all()
 
 
-@pytest.fixture(scope="function")
-def db(app):
-    """Provide a clean database transaction that is rolled back after each test."""
-    with app.app_context():
-        connection = _db.engine.connect()
-        transaction = connection.begin()
-        # Bind the session to our controlled connection
-        _db.session.bind = connection
-        yield _db
-        _db.session.remove()
-        transaction.rollback()
-        connection.close()
+@pytest.fixture(autouse=True)
+def _clean_db(app):
+    """Empty every table before each test."""
+    _db.session.remove()
+    tables = ", ".join(f'"{t.name}"' for t in reversed(_db.metadata.sorted_tables))
+    _db.session.execute(_db.text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+    _db.session.commit()
+    yield
+    _db.session.remove()
 
 
-@pytest.fixture(scope="function")
-def client(app):
-    """Flask test client."""
-    return app.test_client()
+class Api:
+    """Thin wrapper around the Flask test client.
+
+    Keeps the auth cookies between calls and echoes the CSRF cookie back in the
+    X-CSRF-TOKEN header on state-changing requests, like the real frontend.
+    """
+
+    def __init__(self, client):
+        self.client = client
+
+    def _csrf_headers(self, method):
+        if method == "GET":
+            return {}
+        cookie = self.client.get_cookie("csrf_access_token", domain="localhost")
+        return {"X-CSRF-TOKEN": cookie.value} if cookie else {}
+
+    def request(self, method, path, **kwargs):
+        headers = {**self._csrf_headers(method), **kwargs.pop("headers", {})}
+        return self.client.open(path, method=method, base_url=BASE_URL, headers=headers, **kwargs)
+
+    def get(self, path, **kw):
+        return self.request("GET", path, **kw)
+
+    def post(self, path, json=None, **kw):
+        return self.request("POST", path, json=json, **kw)
+
+    def patch(self, path, json=None, **kw):
+        return self.request("PATCH", path, json=json, **kw)
+
+    def login(self, email, password=PASSWORD):
+        resp = self.post("/api/v1/auth/login", {"email": email, "password": password})
+        assert resp.status_code == 200, resp.get_json()
+        return resp
+
+
+@pytest.fixture
+def api(app):
+    return Api(app.test_client())
+
+
+@pytest.fixture
+def make_api(app):
+    """Build extra independent clients (separate cookie jars) for multi-user tests."""
+    return lambda: Api(app.test_client())
 
 
 # ---------------------------------------------------------------------------
-# Factory helpers
+# Factories
 # ---------------------------------------------------------------------------
 
-def _uid():
-    return str(uuid.uuid4())
-
-
-def make_user(db, *, email=None, password="Password123!", role="customer", **kwargs):
-    email = email or f"user_{_uid()[:8]}@test.com"
-    u = User(
-        id=_uid(),
+def _make_user(email, role=UserRole.CUSTOMER, verified=True, **kw):
+    user = User(
         email=email,
+        first_name=kw.pop("first_name", "Test"),
+        last_name=kw.pop("last_name", "User"),
         role=role,
-        is_active=True,
-        created_at=datetime.now(timezone.utc),
-        **kwargs,
+        is_verified=verified,
+        password_hash=_PASSWORD_HASH,
+        **kw,
     )
-    u.set_password(password)
-    db.session.add(u)
-    db.session.commit()
-    return u
+    _db.session.add(user)
+    _db.session.commit()
+    return user
 
 
-def make_restaurant(db, owner, *, name=None, **kwargs):
-    name = name or f"Restaurant {_uid()[:6]}"
-    r = Restaurant(
-        id=_uid(),
-        owner_id=owner.id,
-        name=name,
+@pytest.fixture
+def make_user(app):
+    return _make_user
+
+
+@pytest.fixture
+def customer(app):
+    return _make_user("customer@test.com")
+
+
+@pytest.fixture
+def other_customer(app):
+    return _make_user("other@test.com")
+
+
+@pytest.fixture
+def owner(app):
+    return _make_user("owner@test.com", UserRole.RESTAURANT_OWNER)
+
+
+@pytest.fixture
+def other_owner(app):
+    return _make_user("owner2@test.com", UserRole.RESTAURANT_OWNER)
+
+
+@pytest.fixture
+def admin(app):
+    return _make_user("admin@test.com", UserRole.ADMIN)
+
+
+def _make_restaurant(owner, name="Test Bistro", **kw):
+    defaults = dict(
         slug=name.lower().replace(" ", "-"),
-        cuisine_type="Test Cuisine",
-        address="123 Test St",
+        cuisine_type="Kenyan",
+        description="A test restaurant",
+        address="1 Test Street",
         city="Nairobi",
-        delivery_fee=150,
-        min_order=500,
-        avg_delivery_minutes=30,
+        is_open=True,
         is_active=True,
-        is_verified=True,
-        created_at=datetime.now(timezone.utc),
-        **kwargs,
+        min_order_amount=200,
+        delivery_fee=50,
+        estimated_delivery_minutes=30,
     )
-    db.session.add(r)
-    db.session.commit()
-    return r
+    defaults.update(kw)
+    restaurant = Restaurant(owner_id=owner.id, name=name, **defaults)
+    _db.session.add(restaurant)
+    _db.session.commit()
+    return restaurant
 
 
-def make_menu_item(db, restaurant, *, name=None, price=500, **kwargs):
-    name = name or f"Item {_uid()[:6]}"
-    m = MenuItem(
-        id=_uid(),
-        restaurant_id=restaurant.id,
-        name=name,
-        price=price,
-        category="Mains",
-        is_available=True,
-        created_at=datetime.now(timezone.utc),
-        **kwargs,
+@pytest.fixture
+def make_restaurant(app):
+    return _make_restaurant
+
+
+@pytest.fixture
+def restaurant(owner):
+    return _make_restaurant(owner)
+
+
+def _make_item(restaurant, name="Nyama Choma", price=500, **kw):
+    item = MenuItem(
+        restaurant_id=restaurant.id, name=name, price=price, category=kw.pop("category", "Mains"), **kw
     )
-    db.session.add(m)
-    db.session.commit()
-    return m
+    _db.session.add(item)
+    _db.session.commit()
+    return item
 
 
-def make_order(db, customer, restaurant, items, *, status="pending", **kwargs):
-    total = sum(i["quantity"] * i["unit_price"] for i in items)
+@pytest.fixture
+def make_item(app):
+    return _make_item
+
+
+@pytest.fixture
+def menu_item(restaurant):
+    return _make_item(restaurant)
+
+
+@pytest.fixture
+def order(customer, restaurant, menu_item):
+    """A pending order for 2 x menu_item (subtotal 1000)."""
     o = Order(
-        id=_uid(),
         customer_id=customer.id,
         restaurant_id=restaurant.id,
-        status=status,
-        total_amount=total,
-        delivery_address={
-            "street": "1 Test Rd",
-            "city": "Nairobi",
-            "country": "Kenya",
-            "latitude": None,
-            "longitude": None,
-            "instructions": None,
-        },
-        created_at=datetime.now(timezone.utc),
-        **kwargs,
+        status=OrderStatus.PENDING,
+        subtotal=1000,
+        delivery_fee=50,
+        tax=168,
+        total=1218,
+        delivery_address_snapshot={"street": "1 Test Rd", "city": "Nairobi"},
     )
-    db.session.add(o)
-    db.session.flush()
-    for i in items:
-        oi = OrderItem(
-            id=_uid(),
-            order_id=o.id,
-            menu_item_id=i["menu_item_id"],
-            quantity=i["quantity"],
-            unit_price=i["unit_price"],
-            subtotal=i["quantity"] * i["unit_price"],
-            name_snapshot=i.get("name_snapshot", "Test Item"),
-            price_snapshot=i["unit_price"],
+    o.items = [
+        OrderItem(
+            menu_item_id=menu_item.id,
+            name_snapshot=menu_item.name,
+            price_snapshot=500,
+            quantity=2,
+            line_total=1000,
         )
-        db.session.add(oi)
-    db.session.commit()
+    ]
+    _db.session.add(o)
+    _db.session.commit()
     return o
 
 
-# ---------------------------------------------------------------------------
-# Pre-built fixtures
-# ---------------------------------------------------------------------------
-
-@pytest.fixture
-def customer(db):
-    return make_user(db, email="customer@test.com", role="customer")
-
-
-@pytest.fixture
-def owner(db):
-    return make_user(db, email="owner@test.com", role="restaurant_owner")
-
-
-@pytest.fixture
-def admin(db):
-    return make_user(db, email="admin@test.com", role="admin")
-
-
-@pytest.fixture
-def restaurant(db, owner):
-    return make_restaurant(db, owner, name="Test Bistro")
-
-
-@pytest.fixture
-def menu_item(db, restaurant):
-    return make_menu_item(db, restaurant, name="Chicken Burger", price=750)
-
-
-@pytest.fixture
-def pending_order(db, customer, restaurant, menu_item):
-    return make_order(db, customer, restaurant, [
-        {
-            "menu_item_id": menu_item.id,
-            "quantity": 2,
-            "unit_price": menu_item.price,
-            "name_snapshot": menu_item.name,
-        }
-    ])
-
-
-# ---------------------------------------------------------------------------
-# Auth helpers
-# ---------------------------------------------------------------------------
-
-def login(client, email, password="Password123!"):
-    """Return the JWT access token for a user."""
-    resp = client.post("/api/auth/login", json={"email": email, "password": password})
-    assert resp.status_code == 200, f"Login failed: {resp.get_json()}"
-    return resp.get_json()["access_token"]
-
-
-def auth_headers(token):
-    return {"Authorization": f"Bearer {token}"}
+def place_order_payload(restaurant, items, **kw):
+    """Request body for POST /orders. items = [(menu_item, quantity), ...]"""
+    return {
+        "restaurant_id": str(restaurant.id),
+        "items": [{"menu_item_id": str(m.id), "quantity": q} for m, q in items],
+        "delivery_address": {"street": "1 Test Rd", "city": "Nairobi"},
+        **kw,
+    }

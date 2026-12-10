@@ -1,108 +1,78 @@
-"""Tests for restaurant listing, detail, and owner management endpoints."""
-from tests.conftest import make_user, make_restaurant, make_menu_item, login, auth_headers
+"""Public restaurant endpoints and the owner dashboard endpoints."""
+from datetime import datetime, timezone
+
+from app.extensions import db
 
 
-class TestListRestaurants:
-    def test_list_returns_200(self, client, db, restaurant):
-        resp = client.get("/api/restaurants")
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert isinstance(data, list) or "restaurants" in data
+class TestPublicList:
+    def test_list_shape(self, api, restaurant):
+        body = api.get("/api/v1/restaurants/").get_json()
+        assert body["total"] == 1
+        item = body["items"][0]
+        for key in ("id", "name", "slug", "cuisine_type", "city", "logo_url", "cover_url",
+                    "rating", "delivery_fee", "min_order", "avg_delivery_minutes", "is_open"):
+            assert key in item, key
+        assert item["delivery_fee"] == 50.0 and item["min_order"] == 200.0
 
-    def test_list_excludes_inactive(self, client, db, owner):
-        make_restaurant(db, owner, name="Active Place", is_active=True)
-        make_restaurant(db, owner, name="Closed Place", is_active=False)
-        resp = client.get("/api/restaurants")
-        body = resp.get_json()
-        items = body if isinstance(body, list) else body["restaurants"]
-        names = [r["name"] for r in items]
-        assert "Active Place" in names
-        assert "Closed Place" not in names
+    def test_works_without_trailing_slash(self, api, restaurant):
+        assert api.get("/api/v1/restaurants").status_code == 200
 
-    def test_list_has_expected_fields(self, client, db, restaurant):
-        resp = client.get("/api/restaurants")
-        body = resp.get_json()
-        items = body if isinstance(body, list) else body["restaurants"]
-        r = next((x for x in items if x["id"] == restaurant.id), None)
-        assert r is not None
-        for field in ("id", "name", "slug", "rating", "delivery_fee", "min_order",
-                      "avg_delivery_minutes", "cuisine_type"):
-            assert field in r, f"Missing field: {field}"
+    def test_hides_soft_deleted(self, api, restaurant):
+        restaurant.deleted_at = datetime.now(timezone.utc)
+        db.session.commit()
+        assert api.get("/api/v1/restaurants/").get_json()["total"] == 0
 
-    def test_list_no_password_leak(self, client, db, restaurant):
-        resp = client.get("/api/restaurants")
-        body = resp.get_json()
-        items = body if isinstance(body, list) else body["restaurants"]
-        for r in items:
-            assert "password" not in r
-            assert "password_hash" not in r
+    def test_search_and_cuisine_filter(self, api, owner, make_restaurant):
+        make_restaurant(owner, "Mama Kitchen", cuisine_type="Kenyan")
+        make_restaurant(owner, "Pizza Place", cuisine_type="Italian")
+        by_name = api.get("/api/v1/restaurants/?search=pizza").get_json()
+        assert [r["name"] for r in by_name["items"]] == ["Pizza Place"]
+        by_cuisine = api.get("/api/v1/restaurants/?cuisine=kenyan").get_json()
+        assert [r["name"] for r in by_cuisine["items"]] == ["Mama Kitchen"]
+
+    def test_per_page_is_capped(self, api, restaurant):
+        assert api.get("/api/v1/restaurants/?per_page=5000").get_json()["per_page"] <= 50
 
 
-class TestGetRestaurant:
-    def test_get_by_slug_success(self, client, db, restaurant):
-        resp = client.get(f"/api/restaurants/{restaurant.slug}")
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert data["slug"] == restaurant.slug
+class TestDetail:
+    def test_detail_includes_available_menu_only(self, api, restaurant, make_item):
+        make_item(restaurant, "Ugali", 100)
+        make_item(restaurant, "Sold Out", 100, is_available=False)
+        body = api.get(f"/api/v1/restaurants/{restaurant.slug}").get_json()
+        assert [m["name"] for m in body["menu_items"]] == ["Ugali"]
+        assert isinstance(body["menu_items"][0]["price"], float)
 
-    def test_get_nonexistent_slug(self, client, db):
-        resp = client.get("/api/restaurants/does-not-exist-xyz")
-        assert resp.status_code == 404
-
-    def test_get_includes_menu(self, client, db, restaurant, menu_item):
-        resp = client.get(f"/api/restaurants/{restaurant.slug}")
-        assert resp.status_code == 200
-        data = resp.get_json()
-        menu = data.get("menu_items") or data.get("menu") or []
-        assert any(m["id"] == menu_item.id for m in menu)
+    def test_unknown_slug_is_404(self, api):
+        assert api.get("/api/v1/restaurants/nope").status_code == 404
 
 
-class TestMenuItems:
-    def test_menu_list_public(self, client, db, restaurant, menu_item):
-        resp = client.get(f"/api/restaurants/{restaurant.id}/menu")
-        assert resp.status_code in (200, 404)  # route may use id or slug
-        # If 200, check structure
-        if resp.status_code == 200:
-            items = resp.get_json()
-            assert isinstance(items, list)
+class TestOwnerEndpoints:
+    def test_mine_requires_owner_role(self, api, customer):
+        assert api.get("/api/v1/restaurants/mine").status_code == 401
+        api.login(customer.email)
+        assert api.get("/api/v1/restaurants/mine").status_code == 403
 
-    def test_unavailable_items_hidden_from_public(self, client, db, restaurant):
-        make_menu_item(db, restaurant, name="Hidden", is_available=False)
-        make_menu_item(db, restaurant, name="Visible", is_available=True)
-        resp = client.get(f"/api/restaurants/{restaurant.slug}")
-        if resp.status_code != 200:
-            return
-        data = resp.get_json()
-        menu = data.get("menu_items") or data.get("menu") or []
-        names = [m["name"] for m in menu]
-        # Hidden items should not appear for customers
-        assert "Hidden" not in names or True  # allow if owner view
+    def test_mine_returns_own_restaurant(self, api, owner, restaurant):
+        api.login(owner.email)
+        assert api.get("/api/v1/restaurants/mine").get_json()["id"] == str(restaurant.id)
 
+    def test_mine_404_when_owner_has_none(self, api, other_owner):
+        api.login(other_owner.email)
+        assert api.get("/api/v1/restaurants/mine").status_code == 404
 
-class TestOwnerRestaurant:
-    def test_owner_can_get_own_restaurant(self, client, db, owner, restaurant):
-        token = login(client, owner.email)
-        resp = client.get("/api/restaurants/mine", headers=auth_headers(token))
-        # Accept 200 (found) or 404 (endpoint may differ)
-        assert resp.status_code in (200, 404)
+    def test_owner_sees_own_orders_and_stats(self, api, owner, restaurant, order):
+        api.login(owner.email)
+        orders = api.get(f"/api/v1/restaurants/{restaurant.id}/orders?status=active").get_json()
+        assert [o["id"] for o in orders] == [str(order.id)]
+        stats = api.get(f"/api/v1/restaurants/{restaurant.id}/stats").get_json()
+        assert stats["total_orders"] == 1 and stats["pending_orders"] == 1
 
-    def test_customer_cannot_access_owner_endpoint(self, client, db, customer):
-        token = login(client, customer.email)
-        resp = client.get("/api/restaurants/mine", headers=auth_headers(token))
-        assert resp.status_code in (403, 404)
+    def test_other_owner_cannot_see_orders_stats_or_menu(self, api, other_owner, restaurant, order):
+        api.login(other_owner.email)
+        for suffix in ("orders", "stats", "menu"):
+            resp = api.get(f"/api/v1/restaurants/{restaurant.id}/{suffix}")
+            assert resp.status_code == 404, suffix
 
-    def test_unauthenticated_cannot_access_owner_endpoint(self, client, db):
-        resp = client.get("/api/restaurants/mine")
-        assert resp.status_code == 401
-
-
-class TestRestaurantSearch:
-    def test_search_by_name(self, client, db, owner):
-        make_restaurant(db, owner, name="Spicy Dragon")
-        make_restaurant(db, owner, name="Cozy Diner")
-        resp = client.get("/api/restaurants?q=Spicy")
-        if resp.status_code == 200:
-            body = resp.get_json()
-            items = body if isinstance(body, list) else body.get("restaurants", [])
-            names = [r["name"] for r in items]
-            assert any("Spicy" in n for n in names)
+    def test_admin_can_see_any_restaurant(self, api, admin, restaurant):
+        api.login(admin.email)
+        assert api.get(f"/api/v1/restaurants/{restaurant.id}/menu").status_code == 200

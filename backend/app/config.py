@@ -6,6 +6,7 @@ import os
 from datetime import timedelta
 
 
+
 def _require(key: str) -> str:
     """Crash immediately if a required secret is absent."""
     value = os.environ.get(key)
@@ -43,7 +44,14 @@ class BaseConfig:
 
     # ── Rate limiting ─────────────────────────────────────────────────────
     RATELIMIT_DEFAULT = "200 per hour"
-    RATELIMIT_STORAGE_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+    # Flask-Limiter 3.x reads RATELIMIT_STORAGE_URI (the old *_URL name is ignored).
+    # Falls back to per-process memory when no usable Redis is configured.
+    # (create_app() sets the real value once it knows the environment.)
+    RATELIMIT_STORAGE_URI = "memory://"
+    # A Redis outage must never turn into 500s: swallow storage errors and use
+    # in-memory counters meanwhile.
+    RATELIMIT_SWALLOW_ERRORS = True
+    RATELIMIT_IN_MEMORY_FALLBACK_ENABLED = True
     RATELIMIT_STRATEGY = "fixed-window"
 
     # ── CORS ──────────────────────────────────────────────────────────────

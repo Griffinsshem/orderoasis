@@ -96,23 +96,26 @@ def check_jwt_blocklist(jwt_header: dict, jwt_payload: dict) -> None:
     Plugs into Flask-JWT-Extended's token_in_blocklist_loader.
     Checks Redis for revoked JTIs.
     """
-    from app.extensions import db  # avoid circular at module load
     import redis as redis_lib
+    from app.redis_client import get_redis
 
     jti = jwt_payload.get("jti")
     if not jti:
         return
 
+    r = get_redis()
+    if r is None:
+        return  # no Redis configured: logout cannot revoke tokens, they expire naturally
+
     try:
-        redis_url = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
-        r = redis_lib.from_url(redis_url, decode_responses=True)
         blocked = r.get(f"jwt_blocklist:{jti}")
-        if blocked:
-            from flask_jwt_extended.exceptions import RevokedTokenError
-            raise RevokedTokenError("Token has been revoked", jwt_header, jwt_payload)
     except redis_lib.RedisError as exc:
         # Log but don't block requests when Redis is unavailable
         logger.error("Redis blocklist check failed: %s", exc)
+        return
+    if blocked:
+        from flask_jwt_extended.exceptions import RevokedTokenError
+        raise RevokedTokenError("Token has been revoked", jwt_header, jwt_payload)
 
 
 def is_valid_email(email: str) -> bool:

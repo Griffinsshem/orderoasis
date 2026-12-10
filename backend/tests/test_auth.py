@@ -1,151 +1,123 @@
-"""Tests for authentication endpoints — register, login, refresh, logout."""
-import pytest
-from tests.conftest import make_user, login, auth_headers
+"""Registration, login, session cookies, CSRF and logout."""
+from app.models.user import User
+from tests.conftest import PASSWORD
+
+REGISTER = {
+    "email": "new@example.com",
+    "first_name": "New",
+    "last_name": "Person",
+    "password": "Str0ng!Passw0rd",
+    "password_confirm": "Str0ng!Passw0rd",
+}
 
 
 class TestRegister:
-    def test_register_success(self, client, db):
-        resp = client.post("/api/auth/register", json={
-            "email": "new@example.com",
-            "password": "SecurePass1!",
-            "first_name": "New",
-            "last_name": "User",
-        })
+    def test_creates_unverified_customer(self, api):
+        resp = api.post("/api/v1/auth/register", REGISTER)
         assert resp.status_code == 201
-        data = resp.get_json()
-        assert data["user"]["email"] == "new@example.com"
-        assert data["user"]["role"] == "customer"
-        assert "password" not in data["user"]
-        assert "password_hash" not in data["user"]
+        user = User.query.filter_by(email="new@example.com").one()
+        assert user.role.value == "customer"
+        assert user.is_verified is False
+        assert user.password_hash != REGISTER["password"]
 
-    def test_register_duplicate_email(self, client, db):
-        payload = {
-            "email": "dup@example.com",
-            "password": "SecurePass1!",
-            "first_name": "A",
-            "last_name": "B",
-        }
-        client.post("/api/auth/register", json=payload)
-        resp = client.post("/api/auth/register", json=payload)
+    def test_rejects_weak_password(self, api):
+        weak = {**REGISTER, "password": "short", "password_confirm": "short"}
+        assert api.post("/api/v1/auth/register", weak).status_code == 422
+
+    def test_rejects_mismatched_confirmation(self, api):
+        bad = {**REGISTER, "password_confirm": "Different!Passw0rd"}
+        assert api.post("/api/v1/auth/register", bad).status_code == 422
+
+    def test_rejects_duplicate_email(self, api, customer):
+        resp = api.post("/api/v1/auth/register", {**REGISTER, "email": customer.email})
         assert resp.status_code == 409
 
-    def test_register_weak_password(self, client, db):
-        resp = client.post("/api/auth/register", json={
-            "email": "weak@example.com",
-            "password": "123",
-            "first_name": "W",
-            "last_name": "P",
-        })
-        assert resp.status_code == 422
-
-    def test_register_missing_fields(self, client, db):
-        resp = client.post("/api/auth/register", json={"email": "nopw@example.com"})
-        assert resp.status_code == 422
-
-    def test_register_invalid_email(self, client, db):
-        resp = client.post("/api/auth/register", json={
-            "email": "not-an-email",
-            "password": "SecurePass1!",
-            "first_name": "X",
-            "last_name": "Y",
-        })
-        assert resp.status_code == 422
+    def test_cannot_choose_own_role(self, api):
+        resp = api.post("/api/v1/auth/register", {**REGISTER, "role": "admin"})
+        user = User.query.filter_by(email="new@example.com").first()
+        assert user is None or user.role.value == "customer"
+        assert resp.status_code in (201, 422)
 
 
 class TestLogin:
-    def test_login_success(self, client, customer):
-        resp = client.post("/api/auth/login", json={
-            "email": customer.email,
-            "password": "Password123!",
-        })
+    def test_success_sets_session_and_csrf_cookies(self, api, customer):
+        resp = api.post("/api/v1/auth/login", {"email": customer.email, "password": PASSWORD})
         assert resp.status_code == 200
-        data = resp.get_json()
-        assert "access_token" in data
-        assert data["user"]["email"] == customer.email
+        assert resp.get_json()["user"]["email"] == customer.email
+        set_cookie = " ".join(resp.headers.getlist("Set-Cookie"))
+        assert "access_token_cookie=" in set_cookie and "HttpOnly" in set_cookie
+        assert "csrf_access_token=" in set_cookie
+        assert "password" not in resp.get_data(as_text=True).lower()
 
-    def test_login_wrong_password(self, client, customer):
-        resp = client.post("/api/auth/login", json={
-            "email": customer.email,
-            "password": "WrongPass999!",
-        })
+    def test_wrong_password(self, api, customer):
+        resp = api.post("/api/v1/auth/login", {"email": customer.email, "password": "Wrong!Passw0rd1"})
         assert resp.status_code == 401
 
-    def test_login_nonexistent_email(self, client, db):
-        resp = client.post("/api/auth/login", json={
-            "email": "ghost@nowhere.com",
-            "password": "Password123!",
-        })
-        assert resp.status_code == 401
+    def test_unknown_email_gets_same_error_as_wrong_password(self, api, customer):
+        a = api.post("/api/v1/auth/login", {"email": "nobody@test.com", "password": PASSWORD})
+        b = api.post("/api/v1/auth/login", {"email": customer.email, "password": "Wrong!Passw0rd1"})
+        assert a.status_code == b.status_code == 401
+        assert a.get_json() == b.get_json()
 
-    def test_login_missing_fields(self, client, db):
-        resp = client.post("/api/auth/login", json={"email": "x@x.com"})
-        assert resp.status_code == 422
-
-    def test_login_inactive_account(self, client, db):
-        u = make_user(db, email="inactive@test.com", role="customer")
-        u.is_active = False
-        db.session.commit()
-        resp = client.post("/api/auth/login", json={
-            "email": "inactive@test.com",
-            "password": "Password123!",
-        })
+    def test_unverified_email_cannot_log_in(self, api, make_user):
+        user = make_user("unverified@test.com", verified=False)
+        resp = api.post("/api/v1/auth/login", {"email": user.email, "password": PASSWORD})
         assert resp.status_code == 403
 
-    def test_login_response_hides_sensitive_fields(self, client, customer):
-        resp = client.post("/api/auth/login", json={
-            "email": customer.email,
-            "password": "Password123!",
-        })
-        user_data = resp.get_json().get("user", {})
-        assert "password" not in user_data
-        assert "password_hash" not in user_data
+    def test_account_locks_after_repeated_failures(self, api, customer):
+        for _ in range(10):
+            api.post("/api/v1/auth/login", {"email": customer.email, "password": "Wrong!Passw0rd1"})
+        # Even the correct password is refused while the account is locked.
+        resp = api.post("/api/v1/auth/login", {"email": customer.email, "password": PASSWORD})
+        assert resp.status_code == 423
+
+    def test_deleted_user_cannot_log_in(self, api, customer):
+        customer.soft_delete()
+        from app.extensions import db
+        db.session.commit()
+        resp = api.post("/api/v1/auth/login", {"email": customer.email, "password": PASSWORD})
+        assert resp.status_code == 401
+
+
+class TestSession:
+    def test_me_requires_login(self, api):
+        assert api.get("/api/v1/auth/me").status_code == 401
+
+    def test_me_returns_current_user(self, api, customer):
+        api.login(customer.email)
+        body = api.get("/api/v1/auth/me").get_json()
+        assert body["email"] == customer.email
+        assert body["role"] == "customer"
+        assert "password_hash" not in body
+
+    def test_state_changing_request_needs_csrf_header(self, api, customer):
+        api.login(customer.email)
+        resp = api.client.patch(
+            "/api/v1/users/profile", json={"first_name": "Hacked"}, base_url="https://localhost"
+        )
+        assert resp.status_code == 401  # no X-CSRF-TOKEN header sent
+
+    def test_profile_update_with_csrf(self, api, customer):
+        api.login(customer.email)
+        resp = api.patch("/api/v1/users/profile", {"first_name": "Wanjiru"})
+        assert resp.status_code == 200
+        assert resp.get_json()["first_name"] == "Wanjiru"
 
 
 class TestLogout:
-    def test_logout_success(self, client, customer):
-        token = login(client, customer.email)
-        resp = client.post(
-            "/api/auth/logout",
-            headers=auth_headers(token),
-        )
+    def test_logout_ends_session(self, api, customer):
+        api.login(customer.email)
+        assert api.post("/api/v1/auth/logout").status_code == 200
+        assert api.get("/api/v1/auth/me").status_code == 401
+
+    def test_logout_works_without_a_valid_session(self, api):
+        """Regression: an expired session used to make sign-out fail with 401."""
+        resp = api.post("/api/v1/auth/logout")
         assert resp.status_code == 200
+        cleared = " ".join(resp.headers.getlist("Set-Cookie"))
+        assert "access_token_cookie=;" in cleared
 
-    def test_logout_requires_auth(self, client, db):
-        resp = client.post("/api/auth/logout")
-        assert resp.status_code == 401
-
-    def test_revoked_token_rejected(self, client, customer):
-        token = login(client, customer.email)
-        client.post("/api/auth/logout", headers=auth_headers(token))
-        # Try to use the revoked token on a protected route
-        resp = client.get("/api/auth/me", headers=auth_headers(token))
-        assert resp.status_code == 401
-
-
-class TestMe:
-    def test_me_authenticated(self, client, customer):
-        token = login(client, customer.email)
-        resp = client.get("/api/auth/me", headers=auth_headers(token))
+    def test_logout_with_garbage_cookie_still_clears_it(self, api):
+        api.client.set_cookie("access_token_cookie", "not-a-jwt", domain="localhost")
+        resp = api.post("/api/v1/auth/logout")
         assert resp.status_code == 200
-        assert resp.get_json()["email"] == customer.email
-
-    def test_me_unauthenticated(self, client, db):
-        resp = client.get("/api/auth/me")
-        assert resp.status_code == 401
-
-
-class TestRateLimit:
-    """Brute-force protection — only run when rate-limiting is active."""
-
-    @pytest.mark.skipif(True, reason="Rate limiting disabled in test config")
-    def test_login_rate_limit(self, client, db):
-        for _ in range(10):
-            client.post("/api/auth/login", json={
-                "email": "x@x.com",
-                "password": "wrong",
-            })
-        resp = client.post("/api/auth/login", json={
-            "email": "x@x.com",
-            "password": "wrong",
-        })
-        assert resp.status_code == 429
