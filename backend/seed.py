@@ -104,6 +104,7 @@ def seed():
             review_count=128,
             opening_hours=HOURS,
             image_url="https://images.unsplash.com/photo-1565299507177-b0ac66763828?w=800",
+            banner_url="https://images.unsplash.com/photo-1565299507177-b0ac66763828?w=1600&q=80",
         )
 
         resto2 = Restaurant(
@@ -124,6 +125,7 @@ def seed():
             review_count=86,
             opening_hours=HOURS,
             image_url="https://images.unsplash.com/photo-1513104890138-7c749659a591?w=800",
+            banner_url="https://images.unsplash.com/photo-1513104890138-7c749659a591?w=1600&q=80",
         )
 
         resto3 = Restaurant(
@@ -144,6 +146,7 @@ def seed():
             review_count=54,
             opening_hours=HOURS,
             image_url="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800",
+            banner_url="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=1600&q=80",
         )
 
         db.session.add_all([resto1, resto2, resto3])

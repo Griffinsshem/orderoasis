@@ -3,6 +3,7 @@ Email service — sends transactional emails via Flask-Mail.
 All templates are plain-text to avoid HTML injection risks.
 """
 import logging
+import threading
 from flask import current_app
 from flask_mail import Message
 
@@ -11,19 +12,39 @@ from app.extensions import mail
 logger = logging.getLogger(__name__)
 
 
-def _send(subject: str, recipient: str, body: str) -> None:
-    """Fire-and-forget wrapper; logs errors instead of raising."""
+def _deliver(app, subject: str, recipient: str, body: str) -> None:
+    """Actually talk to the SMTP server. Never raises."""
     try:
-        msg = Message(
-            subject=subject,
-            recipients=[recipient],
-            body=body,
-            sender=current_app.config.get("MAIL_DEFAULT_SENDER", "noreply@orderoasis.com"),
-        )
-        mail.send(msg)
+        with app.app_context():
+            msg = Message(
+                subject=subject,
+                recipients=[recipient],
+                body=body,
+                sender=app.config.get("MAIL_DEFAULT_SENDER", "noreply@orderoasis.com"),
+            )
+            mail.send(msg)
         logger.info("Email sent", extra={"subject": subject, "to": recipient[:3] + "***"})
     except Exception as exc:
         logger.error("Failed to send email", extra={"subject": subject, "error": str(exc)})
+
+
+def _send(subject: str, recipient: str, body: str) -> None:
+    """
+    Fire-and-forget. Email must never slow down or break a request:
+    - no SMTP credentials configured -> skip (nothing to send with)
+    - otherwise send from a background thread, because an SMTP connection that
+      hangs (blocked port, slow server) would otherwise stall the HTTP response.
+    """
+    app = current_app._get_current_object()
+    if not app.config.get("MAIL_PASSWORD"):
+        logger.info("Email skipped: no SMTP credentials configured", extra={"subject": subject})
+        return
+    if app.config.get("TESTING"):
+        _deliver(app, subject, recipient, body)
+        return
+    threading.Thread(
+        target=_deliver, args=(app, subject, recipient, body), daemon=True
+    ).start()
 
 
 def send_verification_email(user_email: str, first_name: str, token: str) -> None:
