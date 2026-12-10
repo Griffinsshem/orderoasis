@@ -43,13 +43,13 @@ export function Navbar() {
   async function handleLogout() {
     try {
       await post("/auth/logout");
-      setUser(null);
-      clearCart();
-      router.push("/");
-      toast.success("Signed out successfully");
     } catch {
-      toast.error("Could not sign out");
+      // The session may already have expired; sign out locally regardless.
     }
+    setUser(null);
+    clearCart();
+    router.push("/");
+    toast.success("Signed out successfully");
   }
 
   return (

@@ -250,12 +250,19 @@ def refresh():
 
 
 @auth_bp.post("/logout")
-@jwt_required_cookie
 def logout():
-    jwt_data = get_jwt()
-    jti = jwt_data.get("jti")
-    exp = jwt_data.get("exp", 0)
-    blocklist_jti(jti, exp)
+    """
+    Always succeeds. If the access token is still valid it is revoked; if it has
+    already expired (15 min lifetime) there is nothing to revoke, but the cookies
+    must still be cleared so the user can actually sign out.
+    """
+    try:
+        verify_jwt_in_request(optional=True)
+        jwt_data = get_jwt()
+        if jwt_data:
+            blocklist_jti(jwt_data.get("jti"), jwt_data.get("exp", 0))
+    except Exception:
+        pass
 
     resp = make_response(jsonify({"message": "Logged out successfully."}), 200)
     _clear_auth_cookies(resp)
