@@ -4,6 +4,7 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 import { Navbar } from "@/components/layout/navbar";
 import { CartDrawer } from "@/components/cart/cart-drawer";
+import { ServerWakeNotice } from "@/components/layout/server-wake-notice";
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from "@/lib/site";
 
 const displayFont = Playfair_Display({
@@ -76,6 +77,7 @@ export default function RootLayout({
           <Navbar />
           <main className="min-h-screen">{children}</main>
           <CartDrawer />
+          <ServerWakeNotice />
         </Providers>
       </body>
     </html>

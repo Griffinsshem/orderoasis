@@ -2,7 +2,8 @@
  * Axios API client — credentials: 'include' so httpOnly JWT cookies
  * are automatically sent with every request.
  */
-import axios from "axios";
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
+import { useServerStatus } from "@/lib/server-status";
 
 const BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api/v1";
@@ -11,8 +12,54 @@ export const api = axios.create({
   baseURL: BASE_URL,
   withCredentials: true,          // send httpOnly cookies
   headers: { "Content-Type": "application/json" },
-  timeout: 15_000,
+  // The free-tier backend can take ~50 s to wake from sleep, so allow a full minute.
+  timeout: 60_000,
 });
+
+/* ------------------------------------------------------------------ */
+/* Slow-request tracking + safe retries (cold starts)                  */
+/* ------------------------------------------------------------------ */
+const SLOW_AFTER_MS = 4_000;       // show the "waking up" notice after this long
+const MAX_RETRIES = 2;             // extra attempts for GET/HEAD only
+const RETRY_DELAYS_MS = [2_000, 5_000];
+
+type TrackedConfig = InternalAxiosRequestConfig & {
+  _slowTimer?: ReturnType<typeof setTimeout>;
+  _slowShown?: boolean;
+  _retryCount?: number;
+  _retried?: boolean;
+};
+
+const slowIds = new Set<TrackedConfig>();
+
+function startTracking(config: TrackedConfig) {
+  if (typeof window === "undefined") return;
+  config._slowTimer = setTimeout(() => {
+    config._slowShown = true;
+    slowIds.add(config);
+    useServerStatus.getState().setWaking(true);
+  }, SLOW_AFTER_MS);
+}
+
+function stopTracking(config?: TrackedConfig) {
+  if (!config) return;
+  if (config._slowTimer) clearTimeout(config._slowTimer);
+  config._slowTimer = undefined;
+  if (slowIds.delete(config) && slowIds.size === 0) {
+    useServerStatus.getState().setWaking(false);
+  }
+}
+
+/** Only requests that cannot change anything on the server are retried. */
+function isRetryable(error: AxiosError, config?: TrackedConfig): boolean {
+  if (!config) return false;
+  const method = (config.method ?? "get").toLowerCase();
+  if (method !== "get" && method !== "head") return false;
+  if ((config._retryCount ?? 0) >= MAX_RETRIES) return false;
+  const status = error.response?.status;
+  // No response at all (timeout / network drop) or a gateway error while the host wakes up.
+  return !error.response || status === 502 || status === 503 || status === 504;
+}
 
 /* ------------------------------------------------------------------ */
 /* Request interceptor — double-submit CSRF header                     */
@@ -24,6 +71,7 @@ function readCookie(name: string): string | undefined {
 }
 
 api.interceptors.request.use((config) => {
+  startTracking(config as TrackedConfig);
   const method = (config.method ?? "get").toLowerCase();
   if (method !== "get" && method !== "head" && method !== "options") {
     const name = config.url?.startsWith("/auth/refresh") ? "csrf_refresh_token" : "csrf_access_token";
@@ -37,8 +85,21 @@ api.interceptors.request.use((config) => {
 /* Response interceptor — handle 401 globally                          */
 /* ------------------------------------------------------------------ */
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    stopTracking(res.config as TrackedConfig);
+    return res;
+  },
   async (error) => {
+    stopTracking(error.config as TrackedConfig);
+
+    if (isRetryable(error, error.config)) {
+      const cfg = error.config as TrackedConfig;
+      const attempt = (cfg._retryCount ?? 0) + 1;
+      cfg._retryCount = attempt;
+      await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt - 1] ?? 5_000));
+      return api(cfg);
+    }
+
     const status = error.response?.status;
 
     const url: string = error.config?.url ?? "";
