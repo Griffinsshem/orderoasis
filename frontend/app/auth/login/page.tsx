@@ -12,6 +12,7 @@ import type { AuthResponse, User } from "@/lib/types";
 import { getErrorMessage, userFirstName } from "@/lib/utils";
 import { useAuth } from "@/store/auth";
 import toast from "react-hot-toast";
+import { safeNextPath } from "@/lib/route-guard";
 
 const schema = z.object({
   email:    z.string().email("Invalid email"),
@@ -51,7 +52,9 @@ export default function LoginPage() {
       const user = await get<User>("/auth/me");
       setUser(user);
       toast.success(`Welcome back, ${userFirstName(user)}!`);
-      router.push("/restaurants");
+      // Return to the page the visitor was trying to reach, if any.
+      const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
+      router.push(next ?? "/restaurants");
     } catch (err: unknown) {
       toast.error(getErrorMessage(err) || "Invalid credentials");
     } finally {
