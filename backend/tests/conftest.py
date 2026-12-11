@@ -11,6 +11,9 @@ import bcrypt
 import pytest
 
 os.environ["FLASK_ENV"] = "testing"  # keeps Redis out of the tests
+# Token signing reads these from the environment. CI has no .env file.
+os.environ.setdefault("SECRET_KEY", "test-secret-key-not-for-production")
+os.environ.setdefault("JWT_SECRET_KEY", "test-jwt-secret-key-not-for-production-use")
 
 from app import create_app
 from app.extensions import db as _db
