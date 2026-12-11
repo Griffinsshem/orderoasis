@@ -49,6 +49,7 @@ export function Navbar() {
     setUser(null);
     clearCart();
     router.push("/");
+    router.refresh(); // drop cached private pages from the client router cache
     toast.success("Signed out successfully");
   }
 

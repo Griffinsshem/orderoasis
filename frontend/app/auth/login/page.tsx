@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Mail, Lock, ShieldCheck } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -23,7 +22,6 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>;
 
 export default function LoginPage() {
-  const router       = useRouter();
   const setUser      = useAuth(s => s.setUser);
   const [showPwd, setShowPwd]     = useState(false);
   const [needs2FA, setNeeds2FA]   = useState(false);
@@ -52,9 +50,12 @@ export default function LoginPage() {
       const user = await get<User>("/auth/me");
       setUser(user);
       toast.success(`Welcome back, ${userFirstName(user)}!`);
-      // Return to the page the visitor was trying to reach, if any.
+      // Return to the page the visitor was trying to reach, if any. A full page
+      // load (not router.push) is deliberate: while logged out, Next.js prefetched
+      // links like "My Orders" and cached the middleware's redirect to /auth/login.
+      // A client-side push would reuse that stale redirect and bounce back here.
       const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
-      router.push(next ?? "/restaurants");
+      window.location.assign(next ?? "/restaurants");
     } catch (err: unknown) {
       toast.error(getErrorMessage(err) || "Invalid credentials");
     } finally {
