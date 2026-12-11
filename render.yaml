@@ -9,6 +9,8 @@ services:
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn wsgi:app --workers 2 --bind 0.0.0.0:$PORT
     healthCheckPath: /healthz
+    # Deploy only after the GitHub checks (Backend CI) pass for the commit.
+    autoDeployTrigger: checksPass
     envVars:
       - key: PYTHON_VERSION
         value: 3.14.4
