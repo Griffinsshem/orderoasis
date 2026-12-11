@@ -24,9 +24,8 @@ const csp = [
 ].join("; ");
 
 const securityHeaders = [
-  // Report-only first: violations show in the browser console but nothing is
-  // blocked. Rename to "Content-Security-Policy" once the console is clean.
-  { key: "Content-Security-Policy-Report-Only", value: csp },
+  // Verified in report-only mode first (no violations on the live site), now enforced.
+  { key: "Content-Security-Policy", value: csp },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
