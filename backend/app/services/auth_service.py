@@ -87,7 +87,7 @@ def verify_email(token: str) -> User:
     if not user or user.deleted_at:
         raise AuthError("User not found.", 404)
     if user.is_email_verified:
-        raise AuthError("Email is already verified.", 400)
+        raise AuthError("Email is already verified.", 400, code="already_verified")
 
     user.is_email_verified = True
     db.session.commit()

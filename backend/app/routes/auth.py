@@ -123,7 +123,10 @@ def verify_email_route():
     try:
         user = verify_email(token)
     except AuthError as exc:
-        return jsonify({"error": str(exc)}), exc.status_code
+        body = {"error": str(exc)}
+        if exc.code:
+            body["code"] = exc.code
+        return jsonify(body), exc.status_code
     return jsonify({"message": "Email verified successfully.", "email": user.email}), 200
 
 

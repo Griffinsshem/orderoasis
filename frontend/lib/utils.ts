@@ -39,6 +39,13 @@ export function ratingToStars(rating: number): string {
 }
 
 /** Extract axios error message */
+/** Machine-readable reason sent by the API (for example "email_not_verified"). */
+export function getErrorCode(err: unknown): string | undefined {
+  const e = err as { response?: { data?: { code?: unknown } } } | null;
+  const code = e?.response?.data?.code;
+  return typeof code === "string" ? code : undefined;
+}
+
 export function getErrorMessage(err: unknown): string {
   if (err && typeof err === "object" && "response" in err) {
     const e = err as {

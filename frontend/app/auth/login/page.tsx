@@ -8,7 +8,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { get, post } from "@/lib/api";
 import type { AuthResponse, User } from "@/lib/types";
-import { getErrorMessage, userFirstName } from "@/lib/utils";
+import { getErrorCode, getErrorMessage, userFirstName } from "@/lib/utils";
+import { ResendVerification } from "@/components/auth/resend-verification";
 import { useAuth } from "@/store/auth";
 import toast from "react-hot-toast";
 import { safeNextPath } from "@/lib/route-guard";
@@ -26,6 +27,7 @@ export default function LoginPage() {
   const [showPwd, setShowPwd]     = useState(false);
   const [needs2FA, setNeeds2FA]   = useState(false);
   const [loading, setLoading]     = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -33,6 +35,7 @@ export default function LoginPage() {
 
   const onSubmit = async (data: FormData) => {
     setLoading(true);
+    setUnverifiedEmail(null);
     try {
       if (needs2FA) {
         await post("/auth/2fa/verify", { code: (data.totp_code ?? "").trim() });
@@ -57,6 +60,10 @@ export default function LoginPage() {
       const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
       window.location.assign(next ?? "/restaurants");
     } catch (err: unknown) {
+      if (getErrorCode(err) === "email_not_verified") {
+        setUnverifiedEmail(data.email);
+        return;
+      }
       toast.error(getErrorMessage(err) || "Invalid credentials");
     } finally {
       setLoading(false);
@@ -108,7 +115,12 @@ export default function LoginPage() {
 
           {/* Password */}
           <div>
-            <label className="block text-xs text-white/50 mb-1.5 font-medium">Password</label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs text-white/50 font-medium">Password</label>
+              <Link href="/forgot-password" className="text-xs text-gold-400 hover:text-gold-300 transition-colors">
+                Forgot password?
+              </Link>
+            </div>
             <div className="relative">
               <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" />
               <input
@@ -147,6 +159,15 @@ export default function LoginPage() {
                   className="w-full bg-white/5 border border-gold-500/30 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-gold-500/60 transition-colors tracking-widest"
                 />
               </div>
+            </div>
+          )}
+
+          {unverifiedEmail && (
+            <div role="alert" className="rounded-lg border border-amber-400/30 bg-amber-400/5 p-3 space-y-2">
+              <p className="text-sm text-white/80">
+                Your email isn&rsquo;t verified yet. Open the link we emailed to <span className="text-white">{unverifiedEmail}</span>, then sign in.
+              </p>
+              <ResendVerification email={unverifiedEmail} />
             </div>
           )}
 

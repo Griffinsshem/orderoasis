@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Mail, Lock, User } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,14 +9,15 @@ import { z } from "zod";
 import { post } from "@/lib/api";
 import { getErrorMessage } from "@/lib/utils";
 import toast from "react-hot-toast";
+import { passwordSchema, PASSWORD_HINT } from "@/lib/password";
+import { ResendVerification } from "@/components/auth/resend-verification";
+import { AuthShell } from "@/components/auth/auth-shell";
 
 const schema = z.object({
   first_name: z.string().trim().min(1, "First name required").max(50),
   last_name:  z.string().trim().min(1, "Last name required").max(50),
   email:     z.string().email("Invalid email"),
-  password:  z.string().min(8, "Minimum 8 characters")
-              .regex(/[A-Z]/, "Need at least one uppercase letter")
-              .regex(/[0-9]/, "Need at least one number"),
+  password:  passwordSchema,
   confirm:   z.string(),
 }).refine(d => d.password === d.confirm, {
   message: "Passwords don't match",
@@ -27,7 +27,7 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>;
 
 export default function RegisterPage() {
-  const router   = useRouter();
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -45,14 +45,27 @@ export default function RegisterPage() {
         password:         data.password,
         password_confirm: data.confirm,
       });
-      toast.success("Account created! Please sign in.");
-      router.push("/auth/login");
+      setSentTo(data.email);
     } catch (err: unknown) {
       toast.error(getErrorMessage(err) || "Registration failed. Please try again.");
     } finally {
       setLoading(false);
     }
   };
+
+  if (sentTo) {
+    return (
+      <AuthShell title="Check your email" subtitle="One last step to activate your account">
+        <p className="text-sm text-white/70">
+          We sent a verification link to <span className="text-white">{sentTo}</span>. Open it to
+          activate your account, then sign in. The link works for 24 hours.
+        </p>
+        <p className="text-xs text-white/40">Nothing arrived? Check your spam folder first.</p>
+        <ResendVerification email={sentTo} />
+        <Link href="/auth/login" className="btn-gold w-full block text-center">Go to sign in</Link>
+      </AuthShell>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-obsidian-950 flex items-center justify-center px-6 py-16 relative overflow-hidden">
@@ -134,7 +147,8 @@ export default function RegisterPage() {
                 {...register("password")}
                 type={showPwd ? "text" : "password"}
                 autoComplete="new-password"
-                placeholder="Min 8 chars, 1 uppercase, 1 number"
+                placeholder="12+ characters"
+                aria-describedby="password-hint"
                 className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-10 py-2.5 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-gold-500/50 transition-colors"
               />
               <button
@@ -145,6 +159,7 @@ export default function RegisterPage() {
                 {showPwd ? <EyeOff size={14} /> : <Eye size={14} />}
               </button>
             </div>
+            <p id="password-hint" className="text-white/30 text-xs mt-1">{PASSWORD_HINT}</p>
             {errors.password && <p className="text-red-400 text-xs mt-1">{errors.password.message}</p>}
           </div>
 

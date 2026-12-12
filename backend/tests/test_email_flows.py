@@ -101,7 +101,8 @@ class TestVerification:
         link = f"/api/v1/auth/verify-email?token={token_from(outbox[0])}"
         assert api.get(link).status_code == 200
         again = api.get(link)
-        assert again.status_code == 400 and "already verified" in again.get_json()["error"]
+        assert again.status_code == 400
+        assert again.get_json()["code"] == "already_verified"
 
     def test_tampered_verification_token_is_rejected(self, api, outbox):
         api.post("/api/v1/auth/register", REGISTER)

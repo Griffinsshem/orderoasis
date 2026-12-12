@@ -10,14 +10,13 @@ import toast from "react-hot-toast";
 import { Footer } from "@/components/layout/footer";
 import { get, post } from "@/lib/api";
 import { getErrorMessage } from "@/lib/utils";
+import { passwordSchema } from "@/lib/password";
 import type { User } from "@/lib/types";
 import { useAuth } from "@/store/auth";
 
 const pwSchema = z.object({
   current_password: z.string().min(1, "Current password required"),
-  new_password: z.string().min(8, "Minimum 8 characters")
-    .regex(/[A-Z]/, "Need at least one uppercase letter")
-    .regex(/[0-9]/, "Need at least one number"),
+  new_password: passwordSchema,
   new_password_confirm: z.string(),
 }).refine(d => d.new_password === d.new_password_confirm, {
   message: "Passwords don't match",
