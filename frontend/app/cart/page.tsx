@@ -7,7 +7,7 @@ import { Trash2, Plus, Minus, MapPin } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useCart } from "@/store/cart";
+import { useCart, selectTotal } from "@/store/cart";
 import { useAuth } from "@/store/auth";
 import { post } from "@/lib/api";
 import type { Order } from "@/lib/types";
@@ -28,7 +28,7 @@ type AddressForm = z.infer<typeof addressSchema>;
 export default function CartPage() {
   const router       = useRouter();
   const cart         = useCart();
-  const isAuth       = useAuth(s => s.isAuthenticated());
+  const isAuth       = useAuth(s => s.user !== null);
   const [submitting, setSubmitting] = useState(false);
 
   const { register, handleSubmit, formState: { errors } } = useForm<AddressForm>({
@@ -36,7 +36,7 @@ export default function CartPage() {
     defaultValues: { city: "Nairobi" },
   });
 
-  const subtotal    = cart.total();
+  const subtotal    = useCart(selectTotal);
   const deliveryFee = cart.items.length > 0 ? cart.deliveryFee : 0;
   const vatAmount   = (subtotal + deliveryFee) * VAT_RATE; // VAT applies to food + delivery
   const grandTotal  = subtotal + deliveryFee + vatAmount;

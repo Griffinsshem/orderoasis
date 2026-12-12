@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useCart } from "@/store/cart";
+import { useCart, selectTotal } from "@/store/cart";
 import { formatPrice } from "@/lib/utils";
 
 export function CartDrawer() {
@@ -14,11 +14,10 @@ export function CartDrawer() {
     closeCart,
     updateQuantity,
     removeItem,
-    total,
     restaurantName,
   } = useCart();
 
-  const orderTotal = total();
+  const orderTotal = useCart(selectTotal);
 
   return (
     <>

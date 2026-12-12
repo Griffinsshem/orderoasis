@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ShoppingBag, Menu, X, User, LogOut, ChefHat, LayoutDashboard } from "lucide-react";
-import { useCart } from "@/store/cart";
+import { useCart, selectItemCount } from "@/store/cart";
 import { useAuth } from "@/store/auth";
 import { post } from "@/lib/api";
 import { cn, userFirstName, userInitial } from "@/lib/utils";
@@ -22,10 +22,10 @@ export function Navbar() {
 
   const pathname     = usePathname();
   const router       = useRouter();
-  const { itemCount, openCart, clearCart } = useCart();
+  const { openCart, clearCart } = useCart();
+  const count = useCart(selectItemCount);
   const { user, setUser } = useAuth();
 
-  const count = itemCount();
 
   /* Scroll detection */
   useEffect(() => {

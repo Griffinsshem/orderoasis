@@ -164,11 +164,13 @@ function TwoFactorCard() {
 
 export default function AccountSettingsPage() {
   const router = useRouter();
-  const isAuth = useAuth(s => s.isAuthenticated());
+  const isAuth = useAuth(s => s.user !== null);
+  const hydrated = useAuth(s => s.hasHydrated);
 
   useEffect(() => {
-    if (!isAuth) router.push("/auth/login");
-  }, [isAuth, router]);
+    // Wait until the saved login state has loaded; before that, isAuth is always false.
+    if (hydrated && !isAuth) router.push("/auth/login");
+  }, [hydrated, isAuth, router]);
 
   return (
     <>

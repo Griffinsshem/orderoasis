@@ -29,6 +29,17 @@ interface CartState {
   itemCount: () => number;
 }
 
+/**
+ * Derived values as selectors over the state they are given. Use these in
+ * components (useCart(selectTotal)) instead of calling total()/itemCount():
+ * those helpers read the store's *current* state, which ignores the initial-state
+ * snapshot React uses while hydrating and causes server/client HTML mismatches.
+ */
+export const selectTotal = (s: Pick<CartState, "items">) =>
+  s.items.reduce((sum, i) => sum + i.menuItem.price * i.quantity, 0);
+export const selectItemCount = (s: Pick<CartState, "items">) =>
+  s.items.reduce((sum, i) => sum + i.quantity, 0);
+
 export const useCart = create<CartState>()(
   persist(
     (set, get) => ({
@@ -110,6 +121,10 @@ export const useCart = create<CartState>()(
       itemCount: () =>
         get().items.reduce((sum, i) => sum + i.quantity, 0),
     }),
-    { name: "orderoasis-cart" }
+    {
+      name: "orderoasis-cart",
+      // Read after the first paint (see StoreHydrator) so server and client HTML match.
+      skipHydration: true,
+    }
   )
 );

@@ -26,12 +26,14 @@ const input =
 
 export default function ProfilePage() {
   const router  = useRouter();
-  const isAuth  = useAuth(s => s.isAuthenticated());
+  const isAuth  = useAuth(s => s.user !== null);
+  const hydrated = useAuth(s => s.hasHydrated);
   const setUser = useAuth(s => s.setUser);
 
   useEffect(() => {
-    if (!isAuth) router.push("/auth/login");
-  }, [isAuth, router]);
+    // Wait until the saved login state has loaded; before that, isAuth is always false.
+    if (hydrated && !isAuth) router.push("/auth/login");
+  }, [hydrated, isAuth, router]);
 
   const { data: profile, isLoading, isError } = useQuery({
     queryKey: ["profile"],
