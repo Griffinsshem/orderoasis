@@ -2,8 +2,11 @@
 Email service — sends transactional emails via Flask-Mail.
 All templates are plain-text to avoid HTML injection risks.
 """
+import json
 import logging
 import threading
+import urllib.error
+import urllib.request
 from flask import current_app
 from flask_mail import Message
 
@@ -12,8 +15,44 @@ from app.extensions import mail
 logger = logging.getLogger(__name__)
 
 
+RESEND_URL = "https://api.resend.com/emails"
+
+
+def _post_resend(api_key: str, sender: str, subject: str, recipient: str, body: str) -> None:
+    """Send one email through Resend's HTTP API. Raises on any failure."""
+    payload = json.dumps(
+        {"from": sender, "to": [recipient], "subject": subject, "text": body}
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        RESEND_URL,
+        data=payload,
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            # Resend's edge rejects requests that carry no User-Agent.
+            "User-Agent": "orderoasis-api/1.0",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:  # noqa: S310 (fixed https URL)
+            resp.read()
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:300]
+        raise RuntimeError(f"Resend rejected the email (HTTP {exc.code}): {detail}") from None
+
+
 def _deliver(app, subject: str, recipient: str, body: str) -> None:
-    """Actually talk to the SMTP server. Never raises."""
+    """Hand the message to the configured transport. Never raises."""
+    api_key = app.config.get("RESEND_API_KEY", "")
+    sender = app.config.get("MAIL_DEFAULT_SENDER", "noreply@orderoasis.com")
+    if api_key:
+        try:
+            _post_resend(api_key, sender, subject, recipient, body)
+            logger.info("Email sent", extra={"subject": subject, "to": recipient[:3] + "***", "via": "resend"})
+        except Exception as exc:
+            logger.error("Failed to send email", extra={"subject": subject, "error": str(exc)})
+        return
     try:
         with app.app_context():
             msg = Message(
@@ -31,13 +70,13 @@ def _deliver(app, subject: str, recipient: str, body: str) -> None:
 def _send(subject: str, recipient: str, body: str) -> None:
     """
     Fire-and-forget. Email must never slow down or break a request:
-    - no SMTP credentials configured -> skip (nothing to send with)
+    - no mail credentials configured (Resend key or SMTP password) -> skip
     - otherwise send from a background thread, because an SMTP connection that
       hangs (blocked port, slow server) would otherwise stall the HTTP response.
     """
     app = current_app._get_current_object()
-    if not app.config.get("MAIL_PASSWORD"):
-        logger.info("Email skipped: no SMTP credentials configured", extra={"subject": subject})
+    if not (app.config.get("RESEND_API_KEY") or app.config.get("MAIL_PASSWORD")):
+        logger.info("Email skipped: no mail credentials configured", extra={"subject": subject})
         return
     if app.config.get("TESTING"):
         _deliver(app, subject, recipient, body)
@@ -48,7 +87,7 @@ def _send(subject: str, recipient: str, body: str) -> None:
 
 
 def send_verification_email(user_email: str, first_name: str, token: str) -> None:
-    base_url = current_app.config.get("FRONTEND_URL", "https://orderoasis.app")
+    base_url = current_app.config["FRONTEND_URL"]
     link = f"{base_url}/verify-email?token={token}"
     body = (
         f"Hi {first_name},\n\n"
@@ -62,7 +101,7 @@ def send_verification_email(user_email: str, first_name: str, token: str) -> Non
 
 
 def send_password_reset_email(user_email: str, first_name: str, token: str) -> None:
-    base_url = current_app.config.get("FRONTEND_URL", "https://orderoasis.app")
+    base_url = current_app.config["FRONTEND_URL"]
     link = f"{base_url}/reset-password?token={token}"
     body = (
         f"Hi {first_name},\n\n"

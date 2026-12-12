@@ -230,3 +230,19 @@ def place_order_payload(restaurant, items, **kw):
         "delivery_address": {"street": "1 Test Rd", "city": "Nairobi"},
         **kw,
     }
+
+
+@pytest.fixture
+def outbox(app, monkeypatch):
+    """Route all email through a fake Resend transport and collect what was sent."""
+    from app.services import email_service
+
+    sent = []
+
+    def fake_post(api_key, sender, subject, recipient, body):
+        sent.append({"api_key": api_key, "from": sender, "subject": subject, "to": recipient, "body": body})
+
+    monkeypatch.setitem(app.config, "RESEND_API_KEY", "re_test_key")
+    monkeypatch.setitem(app.config, "FRONTEND_URL", "https://shop.example")
+    monkeypatch.setattr(email_service, "_post_resend", fake_post)
+    return sent

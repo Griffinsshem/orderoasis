@@ -66,6 +66,11 @@ class BaseConfig:
     MAIL_USE_TLS = True
     MAIL_USERNAME = "apikey"
     MAIL_DEFAULT_SENDER = os.environ.get("MAIL_DEFAULT_SENDER", "noreply@orderoasis.com")
+    # Preferred transport: Resend's HTTP API (works on hosts that block SMTP).
+    # When RESEND_API_KEY is empty, the SMTP settings above are used instead.
+    RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+    # Public address of the website; used to build links inside emails.
+    FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000").rstrip("/")
 
     # ── Pagination ────────────────────────────────────────────────────────
     DEFAULT_PAGE_SIZE = 20

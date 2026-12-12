@@ -10,6 +10,7 @@ from .auth_service import (
     blocklist_jti,
     request_password_reset,
     reset_password,
+    resend_verification,
 )
 from .order_service import OrderError, place_order, transition_order_status
 from .email_service import (

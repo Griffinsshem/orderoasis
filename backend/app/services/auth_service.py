@@ -23,6 +23,8 @@ from app.utils.security import (
     verify_email_token,
     generate_password_reset_token,
     verify_password_reset_token,
+    password_fingerprint,
+    token_claimed_user_id,
 )
 from .email_service import (
     send_verification_email,
@@ -34,9 +36,10 @@ logger = logging.getLogger(__name__)
 
 class AuthError(Exception):
     """Raised when authentication logic fails; caught by route handlers."""
-    def __init__(self, message: str, status_code: int = 400):
+    def __init__(self, message: str, status_code: int = 400, code: Optional[str] = None):
         super().__init__(message)
         self.status_code = status_code
+        self.code = code  # machine-readable reason the frontend can branch on
 
 
 def register_user(
@@ -122,7 +125,7 @@ def authenticate_user(email: str, password: str) -> tuple[User, bool]:
         raise AuthError("Invalid email or password.", 401)
 
     if not user.is_email_verified:
-        raise AuthError("Please verify your email before logging in.", 403)
+        raise AuthError("Please verify your email before logging in.", 403, code="email_not_verified")
 
     user.reset_failed_logins()
     user.last_login_at = datetime.now(timezone.utc)
@@ -193,7 +196,9 @@ def request_password_reset(email: str) -> None:
     """
     user = User.query.filter_by(email=email).first()
     if user and not user.deleted_at:
-        token = generate_password_reset_token(str(user.id))
+        token = generate_password_reset_token(
+            str(user.id), password_fingerprint(user.password_hash)
+        )
         try:
             send_password_reset_email(user.email, user.first_name, token)
         except Exception:
@@ -201,15 +206,32 @@ def request_password_reset(email: str) -> None:
 
 
 def reset_password(token: str, new_password: str) -> None:
-    """Apply a new password using a reset token."""
-    user_id = verify_password_reset_token(token)
-    if not user_id:
-        raise AuthError("Reset link is invalid or has expired.", 400)
+    """Apply a new password using a reset token. A link works once."""
+    invalid = AuthError("Reset link is invalid or has expired.", 400)
 
-    user = User.query.get(user_id)
+    claimed = token_claimed_user_id(token)
+    user = User.query.get(claimed) if claimed else None
     if not user or user.deleted_at:
-        raise AuthError("User not found.", 404)
+        raise invalid
+
+    user_id = verify_password_reset_token(token, password_fingerprint(user.password_hash))
+    if user_id != str(user.id):
+        raise invalid
 
     user.set_password(new_password)
     user.reset_failed_logins()
     db.session.commit()
+
+
+def resend_verification(email: str) -> None:
+    """
+    Send a fresh verification link if the account exists and is unverified.
+    Always returns quietly so the response cannot reveal which emails are registered.
+    """
+    user = User.query.filter_by(email=email).first()
+    if user and not user.deleted_at and not user.is_email_verified:
+        token = generate_email_verification_token(str(user.id))
+        try:
+            send_verification_email(user.email, user.first_name, token)
+        except Exception:
+            logger.warning("Verification email resend failed for %s", user.id)

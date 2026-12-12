@@ -5,6 +5,7 @@ Security utilities:
 - Input sanitization
 """
 import hashlib
+import uuid
 import hmac
 import os
 import re
@@ -83,12 +84,30 @@ def verify_email_token(token: str) -> Optional[str]:
     return _verify_token(token, "email_verify", ttl=86400)
 
 
-def generate_password_reset_token(user_id: str) -> str:
-    return _build_token(user_id, "password_reset", ttl=3600)
+def password_fingerprint(password_hash: str) -> str:
+    """Short, non-reversible marker of the *current* password."""
+    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:16]
 
 
-def verify_password_reset_token(token: str) -> Optional[str]:
-    return _verify_token(token, "password_reset", ttl=3600)
+def generate_password_reset_token(user_id: str, fingerprint: str = "") -> str:
+    # The fingerprint of the current password is baked into the signed purpose, so
+    # the link stops working the moment the password changes (single use).
+    return _build_token(user_id, f"password_reset:{fingerprint}", ttl=3600)
+
+
+def token_claimed_user_id(token: str) -> Optional[str]:
+    """The user id a token *claims* to be for. Unverified: use only to look the user up."""
+    parts = token.split(".", 3)
+    if len(parts) != 4:
+        return None
+    try:
+        return str(uuid.UUID(parts[1]))  # reject anything that is not a UUID before it reaches the database
+    except ValueError:
+        return None
+
+
+def verify_password_reset_token(token: str, fingerprint: str = "") -> Optional[str]:
+    return _verify_token(token, f"password_reset:{fingerprint}", ttl=3600)
 
 
 def check_jwt_blocklist(jwt_header: dict, jwt_payload: dict) -> None:

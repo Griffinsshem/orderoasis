@@ -35,6 +35,7 @@ from app.services import (
     blocklist_jti,
     request_password_reset,
     reset_password,
+    resend_verification,
 )
 from app.middleware import jwt_required_cookie, login_limit, register_limit, password_reset_limit
 from app.models.user import User
@@ -126,6 +127,19 @@ def verify_email_route():
     return jsonify({"message": "Email verified successfully.", "email": user.email}), 200
 
 
+@auth_bp.post("/resend-verification")
+@password_reset_limit
+def resend_verification_route():
+    schema = PasswordResetRequestSchema()
+    try:
+        data = schema.load(request.get_json(silent=True) or {})
+    except ValidationError as err:
+        return jsonify({"errors": err.messages}), 422
+    resend_verification(data["email"])
+    # Same answer whether or not the account exists (prevents email enumeration).
+    return jsonify({"message": "If that account needs verifying, a new link has been sent."}), 200
+
+
 @auth_bp.post("/login")
 @login_limit
 def login():
@@ -138,7 +152,10 @@ def login():
     try:
         user, requires_2fa = authenticate_user(data["email"], data["password"])
     except AuthError as exc:
-        return jsonify({"error": str(exc)}), exc.status_code
+        body = {"error": str(exc)}
+        if exc.code:
+            body["code"] = exc.code
+        return jsonify(body), exc.status_code
 
     if requires_2fa:
         # Issue a short-lived "pending 2FA" token (no role in claims)
