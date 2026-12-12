@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "react-hot-toast";
+import "@/lib/zod-setup";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
