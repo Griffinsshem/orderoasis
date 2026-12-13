@@ -3,8 +3,12 @@ Order service — place orders, transition state, calculate totals.
 Price snapshots are locked at order creation time.
 """
 import logging
+import uuid
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Optional
+
+from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
 from app.models.order import Order, OrderItem, OrderStatus, VALID_TRANSITIONS
@@ -36,17 +40,59 @@ def _snapshot_delivery_address(address_data: dict) -> dict:
     }
 
 
+MAX_QUANTITY_PER_ITEM = 50
+
+
+def _merge_duplicate_lines(items_data: list[dict]) -> list[dict]:
+    """Combine repeated lines for the same dish into one line with the summed quantity."""
+    merged: dict[str, dict] = {}
+    for line in items_data:
+        key = str(line["menu_item_id"])
+        qty = int(line["quantity"])
+        note = (line.get("special_instructions") or "").strip()
+        if key not in merged:
+            merged[key] = {"menu_item_id": key, "quantity": 0, "notes": []}
+        merged[key]["quantity"] += qty
+        if note and note not in merged[key]["notes"]:
+            merged[key]["notes"].append(note)
+    result = []
+    for entry in merged.values():
+        if entry["quantity"] > MAX_QUANTITY_PER_ITEM:
+            raise OrderError(f"You can order at most {MAX_QUANTITY_PER_ITEM} of one item.", 400)
+        result.append({
+            "menu_item_id": entry["menu_item_id"],
+            "quantity": entry["quantity"],
+            "special_instructions": "; ".join(entry["notes"])[:500],
+        })
+    return result
+
+
+def find_order_by_key(customer_id: str, idempotency_key: str) -> Optional[Order]:
+    return Order.query.filter_by(
+        customer_id=customer_id, idempotency_key=idempotency_key
+    ).first()
+
+
 def place_order(
     customer_id: str,
     restaurant_id: str,
     items_data: list[dict],
     delivery_address: dict,
     special_instructions: str = "",
-) -> Order:
+    idempotency_key: Optional[str] = None,
+) -> tuple[Order, bool]:
     """
     Create an order with price-locked OrderItems.
     Validates restaurant is open and all items belong to that restaurant.
+
+    Returns (order, created). With an idempotency_key, sending the same key again
+    returns the original order with created=False instead of making a second one.
     """
+    if idempotency_key:
+        existing = find_order_by_key(customer_id, idempotency_key)
+        if existing:
+            return existing, False
+
     restaurant = Restaurant.query.filter_by(
         id=restaurant_id, deleted_at=None
     ).first()
@@ -60,13 +106,22 @@ def place_order(
     order_items: list[OrderItem] = []
     subtotal = Decimal("0.00")
 
+    items_data = _merge_duplicate_lines(items_data)
+
+    # One query for every dish instead of one per line
+    wanted_ids = [line["menu_item_id"] for line in items_data]
+    found = {
+        str(m.id): m
+        for m in MenuItem.query.filter(
+            MenuItem.id.in_(wanted_ids),
+            MenuItem.restaurant_id == restaurant_id,
+            MenuItem.deleted_at.is_(None),
+            MenuItem.is_available.is_(True),
+        ).all()
+    }
+
     for item_data in items_data:
-        menu_item = MenuItem.query.filter_by(
-            id=item_data["menu_item_id"],
-            restaurant_id=restaurant_id,
-            deleted_at=None,
-            is_available=True,
-        ).first()
+        menu_item = found.get(str(item_data["menu_item_id"]))
         if not menu_item:
             raise OrderError(
                 f"Menu item {item_data['menu_item_id']} not found or unavailable.", 400
@@ -111,11 +166,20 @@ def place_order(
         total=total.quantize(Decimal("0.01")),
         delivery_address_snapshot=_snapshot_delivery_address(delivery_address),
         special_instructions=special_instructions,
+        idempotency_key=idempotency_key or None,
     )
     order.items = order_items
 
     db.session.add(order)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Another request with the same key won the race: hand back its order.
+        db.session.rollback()
+        existing = find_order_by_key(customer_id, idempotency_key) if idempotency_key else None
+        if existing:
+            return existing, False
+        raise
 
     # Send confirmation email (best-effort)
     customer = User.query.get(customer_id)
@@ -127,7 +191,7 @@ def place_order(
         except Exception:
             logger.warning("Order confirmation email failed for order %s", order.id)
 
-    return order
+    return order, True
 
 
 def transition_order_status(
@@ -140,7 +204,13 @@ def transition_order_status(
     Move an order through its state machine.
     Enforces VALID_TRANSITIONS and role-based permissions.
     """
-    order = Order.query.get(order_id)
+    try:
+        uuid.UUID(str(order_id))
+    except ValueError:
+        raise OrderError("Order not found.", 404)
+
+    # Lock the row: a second request for the same order waits here, then sees the new status
+    order = Order.query.filter_by(id=order_id).with_for_update().first()
     if not order:
         raise OrderError("Order not found.", 404)
 
@@ -174,7 +244,14 @@ def transition_order_status(
         if current not in ("pending",):
             raise OrderError("Cannot cancel order at this stage.", 400)
 
+    now = datetime.now(timezone.utc)
     order.status = OrderStatus(new_status)
+    if new_status == "confirmed":
+        order.confirmed_at = now
+    elif new_status == "delivered":
+        order.delivered_at = now
+    elif new_status == "cancelled":
+        order.cancelled_at = now
     db.session.commit()
 
     # Notify customer

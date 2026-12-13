@@ -7,7 +7,8 @@ services:
     plan: free
     rootDir: backend
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn wsgi:app --workers 2 --bind 0.0.0.0:$PORT
+    # Apply pending database migrations first; if one fails the new version never goes live.
+    startCommand: flask --app wsgi db upgrade && gunicorn wsgi:app --workers 2 --bind 0.0.0.0:$PORT
     healthCheckPath: /healthz
     # Deploy only after the GitHub checks (Backend CI) pass for the commit.
     autoDeployTrigger: checksPass

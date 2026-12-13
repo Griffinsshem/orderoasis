@@ -2,12 +2,15 @@
 Orders blueprint — place order, list orders, update status, leave review.
 """
 import logging
-from flask import Blueprint, request, jsonify
+import uuid
+from flask import Blueprint, request, jsonify, abort
 from flask_jwt_extended import get_jwt_identity, get_jwt
 from marshmallow import ValidationError
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.extensions import db
 from app.models.order import Order, OrderStatus, VALID_TRANSITIONS
+from app.models.restaurant import Restaurant
 from app.models.review import Review
 from app.schemas import PlaceOrderSchema, OrderStatusUpdateSchema, ReviewCreateSchema
 from app.services import OrderError, place_order, transition_order_status
@@ -15,6 +18,15 @@ from app.middleware import jwt_required_cookie, roles_required, api_limit
 
 orders_bp = Blueprint("orders", __name__, url_prefix="/api/v1/orders")
 logger = logging.getLogger(__name__)
+
+
+def _valid_uuid_or_404(value: str) -> str:
+    """A malformed id can never match an order, so answer 404 instead of letting the database error."""
+    try:
+        uuid.UUID(str(value))
+    except ValueError:
+        abort(404)
+    return value
 
 
 @orders_bp.post("/")
@@ -28,8 +40,14 @@ def create_order():
         return jsonify({"errors": err.messages}), 422
 
     customer_id = get_jwt_identity()
+
+    idempotency_key = (request.headers.get("Idempotency-Key") or "").strip() or None
+    if idempotency_key and not (8 <= len(idempotency_key) <= 64 and idempotency_key.isascii()
+                                and idempotency_key.replace("-", "").replace("_", "").isalnum()):
+        return jsonify({"error": "Idempotency-Key must be 8-64 letters, digits, '-' or '_'."}), 400
+
     try:
-        order = place_order(
+        order, created = place_order(
             customer_id=customer_id,
             restaurant_id=str(data["restaurant_id"]),
             items_data=[
@@ -42,11 +60,12 @@ def create_order():
             ],
             delivery_address=data["delivery_address"],
             special_instructions=data.get("special_instructions", ""),
+            idempotency_key=idempotency_key,
         )
     except OrderError as exc:
         return jsonify({"error": str(exc)}), exc.status_code
 
-    return jsonify(_order_detail(order)), 201
+    return jsonify(_order_detail(order)), 201 if created else 200
 
 
 @orders_bp.get("/")
@@ -59,13 +78,15 @@ def list_orders():
     page = request.args.get("page", 1, type=int)
     per_page = min(request.args.get("per_page", 20, type=int), 50)
 
-    query = Order.query.filter_by(customer_id=user_id)
+    # Load items and restaurants in bulk so a page of orders costs a handful of queries
+    loaders = (selectinload(Order.items), joinedload(Order.restaurant))
+    query = Order.query.options(*loaders).filter_by(customer_id=user_id)
 
     # Admins can pass ?customer_id= to view any customer's orders
     if claims.get("role") == "admin":
         cid = request.args.get("customer_id")
         if cid:
-            query = Order.query.filter_by(customer_id=cid)
+            query = Order.query.options(*loaders).filter_by(customer_id=cid)
 
     paginated = query.order_by(Order.created_at.desc()).paginate(
         page=page, per_page=per_page, error_out=False
@@ -86,7 +107,11 @@ def list_orders():
 def get_order(order_id: str):
     user_id = get_jwt_identity()
     claims = get_jwt()
-    order = Order.query.get_or_404(order_id)
+    _valid_uuid_or_404(order_id)
+    order = (
+        Order.query.options(selectinload(Order.items), joinedload(Order.restaurant))
+        .filter_by(id=order_id).first_or_404()
+    )
 
     # Only the customer, the restaurant owner, drivers, or admins can see it
     is_customer = str(order.customer_id) == user_id
@@ -138,6 +163,7 @@ def leave_review(order_id: str):
         return jsonify({"errors": err.messages}), 422
 
     user_id = get_jwt_identity()
+    _valid_uuid_or_404(order_id)
     order = Order.query.get_or_404(order_id)
 
     if str(order.customer_id) != user_id:
@@ -151,15 +177,15 @@ def leave_review(order_id: str):
 
     review = Review(
         order_id=order.id,
-        customer_id=user_id,
+        user_id=user_id,
         restaurant_id=order.restaurant_id,
         rating=data["rating"],
         comment=data.get("comment", ""),
     )
     db.session.add(review)
 
-    # Update restaurant denormalized rating
-    restaurant = order.restaurant
+    # Update restaurant denormalized rating (lock the row so two reviews cannot overwrite each other)
+    restaurant = Restaurant.query.filter_by(id=order.restaurant_id).with_for_update().first()
     total_rating = (restaurant.rating or 0) * restaurant.review_count + data["rating"]
     restaurant.review_count += 1
     from decimal import Decimal

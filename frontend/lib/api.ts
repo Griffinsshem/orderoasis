@@ -134,8 +134,12 @@ export async function get<T>(path: string, params?: Record<string, unknown>) {
   return data;
 }
 
-export async function post<T>(path: string, body?: unknown) {
-  const { data } = await api.post<T>(path, body);
+export async function post<T>(
+  path: string,
+  body?: unknown,
+  headers?: Record<string, string>,
+) {
+  const { data } = await api.post<T>(path, body, headers ? { headers } : undefined);
   return data;
 }
 

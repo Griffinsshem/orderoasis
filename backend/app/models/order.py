@@ -6,7 +6,8 @@ from datetime import datetime, timezone
 from enum import Enum as PyEnum
 
 from sqlalchemy import (
-    Column, String, Boolean, DateTime, Numeric, Integer, Text, ForeignKey, Enum
+    Column, String, Boolean, DateTime, Numeric, Integer, Text, ForeignKey, Enum,
+    Index, UniqueConstraint
 )
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
@@ -54,6 +55,9 @@ class Order(db.Model):
     tax = Column(Numeric(10, 2), nullable=False)
     total = Column(Numeric(10, 2), nullable=False)
 
+    # Client-generated key so a retried or double-clicked checkout cannot create two orders
+    idempotency_key = Column(String(64), nullable=True)
+
     # Delivery details
     delivery_address_snapshot = Column(JSONB, nullable=False)  # frozen at checkout
     special_instructions = Column(Text, nullable=True)
@@ -77,6 +81,11 @@ class Order(db.Model):
     delivered_at = Column(DateTime(timezone=True), nullable=True)
     cancelled_at = Column(DateTime(timezone=True), nullable=True)
     estimated_delivery_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("customer_id", "idempotency_key", name="uq_orders_customer_idempotency_key"),
+        Index("ix_orders_customer_created", "customer_id", "created_at"),
+    )
 
     # Relationships
     customer = relationship("User", back_populates="orders", foreign_keys=[customer_id])

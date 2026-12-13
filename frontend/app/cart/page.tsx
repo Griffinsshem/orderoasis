@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Trash2, Plus, Minus, MapPin } from "lucide-react";
@@ -30,6 +30,9 @@ export default function CartPage() {
   const cart         = useCart();
   const isAuth       = useAuth(s => s.user !== null);
   const [submitting, setSubmitting] = useState(false);
+  // One key per distinct order. A double click or a retry after a lost connection re-sends
+  // the same key, so the server returns the first order instead of creating a second one.
+  const attempt = useRef<{ signature: string; key: string } | null>(null);
 
   const { register, handleSubmit, formState: { errors } } = useForm<AddressForm>({
     resolver: zodResolver(addressSchema),
@@ -64,7 +67,14 @@ export default function CartPage() {
         })),
       };
 
-      const order = await post<Order>("/orders", payload);
+      const signature = JSON.stringify(payload);
+      if (!attempt.current || attempt.current.signature !== signature) {
+        attempt.current = { signature, key: crypto.randomUUID() };
+      }
+      const order = await post<Order>("/orders", payload, {
+        "Idempotency-Key": attempt.current.key,
+      });
+      attempt.current = null;
       cart.clearCart();
       toast.success("Order placed! 🎉");
       router.push(`/orders/${order.id}`);
