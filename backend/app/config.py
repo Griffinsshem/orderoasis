@@ -71,6 +71,11 @@ class BaseConfig:
     RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
     # Public address of the website; used to build links inside emails.
     FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+    # Set REQUIRE_EMAIL_VERIFICATION=false (e.g. a demo without a verified mail domain)
+    # to let people sign in straight after registering. Anything else keeps it on.
+    REQUIRE_EMAIL_VERIFICATION = (
+        os.environ.get("REQUIRE_EMAIL_VERIFICATION", "true").strip().lower() != "false"
+    )
 
     # ── Pagination ────────────────────────────────────────────────────────
     DEFAULT_PAGE_SIZE = 20

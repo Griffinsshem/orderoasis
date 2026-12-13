@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Eye, EyeOff, Mail, Lock, ShieldCheck } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -29,9 +29,15 @@ export default function LoginPage() {
   const [loading, setLoading]     = useState(false);
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
 
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, setValue, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
+
+  // After sign-up the register page sends people here with their address filled in.
+  useEffect(() => {
+    const email = new URLSearchParams(window.location.search).get("email");
+    if (email && /^\S+@\S+\.\S+$/.test(email)) setValue("email", email);
+  }, [setValue]);
 
   const onSubmit = async (data: FormData) => {
     setLoading(true);
@@ -117,9 +123,11 @@ export default function LoginPage() {
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-xs text-white/50 font-medium">Password</label>
-              <Link href="/forgot-password" className="text-xs text-gold-400 hover:text-gold-300 transition-colors">
-                Forgot password?
-              </Link>
+              {process.env.NEXT_PUBLIC_HIDE_PASSWORD_RESET !== "1" && (
+                <Link href="/forgot-password" className="text-xs text-gold-400 hover:text-gold-300 transition-colors">
+                  Forgot password?
+                </Link>
+              )}
             </div>
             <div className="relative">
               <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" />

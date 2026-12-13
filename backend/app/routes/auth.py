@@ -5,7 +5,7 @@ JWTs live in httpOnly cookies; never sent to localStorage.
 import logging
 from datetime import timezone
 
-from flask import Blueprint, request, jsonify, make_response
+from flask import Blueprint, request, jsonify, make_response, current_app
 from flask_jwt_extended import (
     verify_jwt_in_request,
     get_jwt,
@@ -112,8 +112,13 @@ def register():
     except AuthError as exc:
         return jsonify({"error": str(exc)}), exc.status_code
 
+    required = current_app.config.get("REQUIRE_EMAIL_VERIFICATION", True)
     return jsonify({
-        "message": "Account created. Please check your email to verify your account.",
+        "message": (
+            "Account created. Please check your email to verify your account."
+            if required else "Account created. You can sign in now."
+        ),
+        "email_verification_required": required,
         "user_id": str(user.id),
     }), 201
 

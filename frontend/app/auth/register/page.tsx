@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Mail, Lock, User } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,6 +28,7 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>;
 
 export default function RegisterPage() {
+  const router = useRouter();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -38,13 +40,19 @@ export default function RegisterPage() {
   const onSubmit = async (data: FormData) => {
     setLoading(true);
     try {
-      await post("/auth/register", {
+      const result = await post<{ email_verification_required?: boolean }>("/auth/register", {
         first_name:       data.first_name,
         last_name:        data.last_name,
         email:            data.email,
         password:         data.password,
         password_confirm: data.confirm,
       });
+      if (result?.email_verification_required === false) {
+        // Demo mode: no email step, so go straight to sign in with the new account.
+        toast.success("Account created! You can sign in now.");
+        router.push(`/auth/login?email=${encodeURIComponent(data.email)}`);
+        return;
+      }
       setSentTo(data.email);
     } catch (err: unknown) {
       toast.error(getErrorMessage(err) || "Registration failed. Please try again.");

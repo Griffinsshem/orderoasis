@@ -204,3 +204,37 @@ class TestPasswordReset:
         token = token_from(outbox[0])  # an email-verify token
         resp = api.post("/api/v1/auth/password/reset", {"token": token, "new_password": self.NEW, "new_password_confirm": self.NEW})
         assert resp.status_code == 400
+
+
+class TestVerificationSwitchedOff:
+    """REQUIRE_EMAIL_VERIFICATION=false: demo mode, sign in right after registering."""
+
+    @pytest.fixture(autouse=True)
+    def _off(self, app, monkeypatch):
+        monkeypatch.setitem(app.config, "REQUIRE_EMAIL_VERIFICATION", False)
+
+    REG = {"first_name": "Demo", "last_name": "Visitor", "email": "visitor@example.com",
+           "password": STRONG, "password_confirm": STRONG}
+
+    def test_register_then_login_with_no_email(self, api, outbox):
+        resp = api.post("/api/v1/auth/register", self.REG)
+        assert resp.status_code == 201
+        assert resp.get_json()["email_verification_required"] is False
+        assert outbox == []
+        assert api.post("/api/v1/auth/login", {"email": self.REG["email"], "password": STRONG}).status_code == 200
+
+    def test_accounts_created_earlier_and_still_unverified_can_log_in(self, api, make_user):
+        make_user("stuck@example.com", verified=False)
+        assert api.post("/api/v1/auth/login", {"email": "stuck@example.com", "password": STRONG}).status_code == 200
+
+    def test_wrong_password_is_still_refused(self, api):
+        api.post("/api/v1/auth/register", self.REG)
+        assert api.post("/api/v1/auth/login", {"email": self.REG["email"], "password": "Wr0ng!Passw0rd"}).status_code == 401
+
+
+class TestVerificationDefaultsToOn:
+    def test_default_is_required(self, app, api, outbox):
+        assert app.config["REQUIRE_EMAIL_VERIFICATION"] is True
+        resp = api.post("/api/v1/auth/register", TestVerificationSwitchedOff.REG)
+        assert resp.get_json()["email_verification_required"] is True
+        assert len(outbox) == 1

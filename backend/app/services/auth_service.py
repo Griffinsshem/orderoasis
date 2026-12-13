@@ -63,11 +63,17 @@ def register_user(
         role=role,
     )
     user.set_password(password)
+    verification_required = current_app.config.get("REQUIRE_EMAIL_VERIFICATION", True)
+    if not verification_required:
+        user.is_verified = True  # demo mode: no email step, sign in straight away
     db.session.add(user)
     db.session.flush()  # get UUID before commit
 
     token = generate_email_verification_token(str(user.id))
     db.session.commit()
+
+    if not verification_required:
+        return user
 
     try:
         send_verification_email(user.email, user.first_name, token)
@@ -124,7 +130,7 @@ def authenticate_user(email: str, password: str) -> tuple[User, bool]:
         db.session.commit()
         raise AuthError("Invalid email or password.", 401)
 
-    if not user.is_email_verified:
+    if not user.is_email_verified and current_app.config.get("REQUIRE_EMAIL_VERIFICATION", True):
         raise AuthError("Please verify your email before logging in.", 403, code="email_not_verified")
 
     user.reset_failed_logins()
