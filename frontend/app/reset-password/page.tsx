@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Lock } from "lucide-react";
@@ -8,7 +8,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import toast from "react-hot-toast";
-import { post } from "@/lib/api";
+import { get, post } from "@/lib/api";
 import { getErrorMessage } from "@/lib/utils";
 import { passwordSchema, PASSWORD_HINT } from "@/lib/password";
 import { AuthShell, authInput } from "@/components/auth/auth-shell";
@@ -24,6 +24,20 @@ function ResetPasswordForm() {
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const [linkProblem, setLinkProblem] = useState(false);
+  // Ask the server up front whether this link is still usable (links work once).
+  const [checking, setChecking] = useState(Boolean(token));
+  const checked = useRef(false);
+
+  useEffect(() => {
+    if (!token || checked.current) return;
+    checked.current = true;
+    get("/auth/password/reset-check", { token })
+      .catch((err) => {
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 400) setLinkProblem(true);
+      })
+      .finally(() => setChecking(false));
+  }, [token]);
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
@@ -45,6 +59,16 @@ function ResetPasswordForm() {
       setLoading(false);
     }
   };
+
+  if (checking) {
+    return (
+      <AuthShell title="Checking your link" subtitle="One moment…">
+        <div className="flex justify-center py-4" role="status" aria-live="polite">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/10 border-t-amber-400" />
+        </div>
+      </AuthShell>
+    );
+  }
 
   if (done) {
     return (

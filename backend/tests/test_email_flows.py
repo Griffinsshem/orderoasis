@@ -166,14 +166,22 @@ class TestPasswordReset:
         self.request_reset(api, customer.email)
         token = token_from(outbox[0])
 
+        assert api.get(f"/api/v1/auth/password/reset-check?token={token}").status_code == 200
+
         first = api.post("/api/v1/auth/password/reset", {"token": token, "new_password": self.NEW, "new_password_confirm": self.NEW})
         assert first.status_code == 200, first.get_json()
+
+        assert api.get(f"/api/v1/auth/password/reset-check?token={token}").status_code == 400
 
         again = api.post("/api/v1/auth/password/reset", {"token": token, "new_password": "An0ther!Passw0rd9", "new_password_confirm": "An0ther!Passw0rd9"})
         assert again.status_code == 400
 
         assert api.post("/api/v1/auth/login", {"email": customer.email, "password": self.NEW}).status_code == 200
         assert api.post("/api/v1/auth/login", {"email": customer.email, "password": STRONG}).status_code == 401
+
+    def test_reset_check_rejects_garbage_and_missing_tokens(self, api):
+        assert api.get("/api/v1/auth/password/reset-check").status_code == 400
+        assert api.get("/api/v1/auth/password/reset-check?token=a.b.c.d").status_code == 400
 
     def test_link_dies_when_password_changes_another_way(self, api, outbox, customer):
         self.request_reset(api, customer.email)

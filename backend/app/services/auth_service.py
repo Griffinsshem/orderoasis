@@ -205,19 +205,27 @@ def request_password_reset(email: str) -> None:
             logger.warning("Password reset email failed for %s", user.id)
 
 
-def reset_password(token: str, new_password: str) -> None:
-    """Apply a new password using a reset token. A link works once."""
+def _user_for_reset_token(token: str) -> User:
+    """Return the user a reset link is still valid for, or raise."""
     invalid = AuthError("Reset link is invalid or has expired.", 400)
-
     claimed = token_claimed_user_id(token)
     user = User.query.get(claimed) if claimed else None
     if not user or user.deleted_at:
         raise invalid
-
     user_id = verify_password_reset_token(token, password_fingerprint(user.password_hash))
     if user_id != str(user.id):
         raise invalid
+    return user
 
+
+def check_reset_token(token: str) -> None:
+    """Raise AuthError unless the reset link can still be used. Changes nothing."""
+    _user_for_reset_token(token)
+
+
+def reset_password(token: str, new_password: str) -> None:
+    """Apply a new password using a reset token. A link works once."""
+    user = _user_for_reset_token(token)
     user.set_password(new_password)
     user.reset_failed_logins()
     db.session.commit()

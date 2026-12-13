@@ -35,6 +35,7 @@ from app.services import (
     blocklist_jti,
     request_password_reset,
     reset_password,
+    check_reset_token,
     resend_verification,
 )
 from app.middleware import jwt_required_cookie, login_limit, register_limit, password_reset_limit
@@ -340,6 +341,17 @@ def password_reset_request():
     request_password_reset(data["email"])
     # Always return 200 to prevent email enumeration
     return jsonify({"message": "If an account exists with that email, a reset link has been sent."}), 200
+
+
+@auth_bp.get("/password/reset-check")
+@password_reset_limit
+def password_reset_check():
+    """Tell the reset page whether a link is still usable, without changing anything."""
+    try:
+        check_reset_token(request.args.get("token", ""))
+    except AuthError as exc:
+        return jsonify({"error": str(exc)}), exc.status_code
+    return jsonify({"message": "ok"}), 200
 
 
 @auth_bp.post("/password/reset")
