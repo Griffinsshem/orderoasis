@@ -71,6 +71,9 @@ class BaseConfig:
     RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
     # Public address of the website; used to build links inside emails.
     FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+    # "Try the demo" on the login page. Leave both empty to switch the feature off.
+    DEMO_CUSTOMER_EMAIL = os.environ.get("DEMO_CUSTOMER_EMAIL", "").strip().lower()
+    DEMO_OWNER_EMAIL = os.environ.get("DEMO_OWNER_EMAIL", "").strip().lower()
     # Set REQUIRE_EMAIL_VERIFICATION=false (e.g. a demo without a verified mail domain)
     # to let people sign in straight after registering. Anything else keeps it on.
     REQUIRE_EMAIL_VERIFICATION = (

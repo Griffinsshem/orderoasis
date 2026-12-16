@@ -3,6 +3,7 @@ Orders blueprint — place order, list orders, update status, leave review.
 """
 import logging
 import uuid
+from datetime import datetime, timedelta, timezone
 from flask import Blueprint, request, jsonify, abort
 from flask_jwt_extended import get_jwt_identity, get_jwt
 from marshmallow import ValidationError
@@ -11,6 +12,8 @@ from sqlalchemy.orm import joinedload, selectinload
 from app.extensions import db
 from app.models.order import Order, OrderStatus, VALID_TRANSITIONS
 from app.models.restaurant import Restaurant
+from app.models.user import User
+from app.services.demo import is_demo_user
 from app.models.review import Review
 from app.schemas import PlaceOrderSchema, OrderStatusUpdateSchema, ReviewCreateSchema
 from app.services import OrderError, place_order, transition_order_status
@@ -18,6 +21,8 @@ from app.middleware import jwt_required_cookie, roles_required, api_limit
 
 orders_bp = Blueprint("orders", __name__, url_prefix="/api/v1/orders")
 logger = logging.getLogger(__name__)
+
+DEMO_DAILY_ORDER_CAP = 50
 
 
 def _valid_uuid_or_404(value: str) -> str:
@@ -40,6 +45,14 @@ def create_order():
         return jsonify({"errors": err.messages}), 422
 
     customer_id = get_jwt_identity()
+
+    # The shared demo account is public, so cap how many orders it can pile up per day
+    if is_demo_user(User.query.get(customer_id)):
+        since = datetime.now(timezone.utc) - timedelta(days=1)
+        recent = Order.query.filter(Order.customer_id == customer_id, Order.created_at >= since).count()
+        if recent >= DEMO_DAILY_ORDER_CAP:
+            return jsonify({"error": "The demo account has reached today's order limit. "
+                                     "Create your own account to keep ordering."}), 429
 
     idempotency_key = (request.headers.get("Idempotency-Key") or "").strip() or None
     if idempotency_key and not (8 <= len(idempotency_key) <= 64 and idempotency_key.isascii()

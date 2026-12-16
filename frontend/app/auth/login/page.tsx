@@ -10,6 +10,7 @@ import { get, post } from "@/lib/api";
 import type { AuthResponse, User } from "@/lib/types";
 import { getErrorCode, getErrorMessage, userFirstName } from "@/lib/utils";
 import { ResendVerification } from "@/components/auth/resend-verification";
+import { DemoLogin } from "@/components/auth/demo-login";
 import { useAuth } from "@/store/auth";
 import toast from "react-hot-toast";
 import { safeNextPath } from "@/lib/route-guard";
@@ -194,6 +195,8 @@ export default function LoginPage() {
             </Link>
           </p>
         </form>
+
+        <DemoLogin />
       </div>
     </main>
   );

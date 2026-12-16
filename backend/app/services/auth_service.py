@@ -201,7 +201,8 @@ def request_password_reset(email: str) -> None:
     Always returns without error (prevents email enumeration).
     """
     user = User.query.filter_by(email=email).first()
-    if user and not user.deleted_at:
+    from app.services.demo import is_demo_user
+    if user and not user.deleted_at and not is_demo_user(user):
         token = generate_password_reset_token(
             str(user.id), password_fingerprint(user.password_hash)
         )

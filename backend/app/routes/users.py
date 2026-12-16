@@ -10,6 +10,8 @@ from app.models.user import User
 from app.middleware import jwt_required_cookie, roles_required
 from app.utils.validators import validate_non_empty_string, validate_phone
 
+from app.services.demo import DEMO_LOCKED_MESSAGE, is_demo_user
+
 users_bp = Blueprint("users", __name__, url_prefix="/api/v1/users")
 
 
@@ -36,6 +38,8 @@ def update_profile():
         return jsonify({"errors": err.messages}), 422
 
     user = User.query.get_or_404(get_jwt_identity())
+    if is_demo_user(user):
+        return jsonify({"error": DEMO_LOCKED_MESSAGE, "code": "demo_account"}), 403
     if data.get("first_name"):
         user.first_name = validate_non_empty_string(data["first_name"], 50)
     if data.get("last_name"):

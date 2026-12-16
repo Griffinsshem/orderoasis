@@ -3,7 +3,7 @@ Authentication blueprint — register, login, 2FA, logout, /me, password managem
 JWTs live in httpOnly cookies; never sent to localStorage.
 """
 import logging
-from datetime import timezone
+from datetime import datetime, timezone
 
 from flask import Blueprint, request, jsonify, make_response, current_app
 from flask_jwt_extended import (
@@ -38,7 +38,9 @@ from app.services import (
     check_reset_token,
     resend_verification,
 )
+from app.extensions import db, limiter
 from app.middleware import jwt_required_cookie, login_limit, register_limit, password_reset_limit
+from app.services.demo import DEMO_LOCKED_MESSAGE, SLOTS as DEMO_SLOTS, find_demo_user, is_demo_user
 from app.models.user import User
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/v1/auth")
@@ -196,6 +198,36 @@ def login():
     return resp
 
 
+@auth_bp.post("/demo-login")
+@limiter.limit("3 per minute")
+@limiter.limit("20 per hour")
+def demo_login():
+    """Sign in as a shared demo account. The browser only names a slot; it never sends a password."""
+    body = request.get_json(silent=True)
+    slot = body.get("role") if isinstance(body, dict) else None
+    if not isinstance(slot, str) or slot not in DEMO_SLOTS:
+        return jsonify({"error": "Choose a demo role: customer or owner."}), 422
+
+    user = find_demo_user(slot)
+    if user is None:
+        # Same answer whether the feature is off, unset or misconfigured
+        return jsonify({"error": "The demo is not available right now."}), 404
+
+    logger.info("Demo login: slot=%s ip=%s", slot, request.remote_addr)
+    user.last_login_at = datetime.now(timezone.utc)
+    db.session.commit()
+
+    tokens = issue_tokens(user)
+    resp = make_response(jsonify({"message": "Demo login successful.", "user": {
+        "id": str(user.id),
+        "email": user.email,
+        "first_name": user.first_name,
+        "role": user.role.value,
+    }}), 200)
+    _set_auth_cookies(resp, tokens)
+    return resp
+
+
 @auth_bp.post("/2fa/verify")
 def verify_2fa():
     # Read pending token from cookie
@@ -230,10 +262,19 @@ def verify_2fa():
     return resp
 
 
+def _demo_blocked(user_id):
+    """403 response when the signed-in user is a shared demo account, else None."""
+    if is_demo_user(User.query.get(user_id)):
+        return jsonify({"error": DEMO_LOCKED_MESSAGE, "code": "demo_account"}), 403
+    return None
+
+
 @auth_bp.post("/2fa/setup")
 @jwt_required_cookie
 def setup_2fa():
     user_id = get_jwt_identity()
+    if (blocked := _demo_blocked(user_id)):
+        return blocked
     try:
         uri = setup_totp(user_id)
     except AuthError as exc:
@@ -250,6 +291,8 @@ def enable_2fa():
     except ValidationError as err:
         return jsonify({"errors": err.messages}), 422
     user_id = get_jwt_identity()
+    if (blocked := _demo_blocked(user_id)):
+        return blocked
     try:
         enable_totp(user_id, data["code"])
     except AuthError as exc:
@@ -325,6 +368,8 @@ def change_password():
         return jsonify({"errors": err.messages}), 422
 
     user_id = get_jwt_identity()
+    if (blocked := _demo_blocked(user_id)):
+        return blocked
     user = User.query.get(user_id)
     if not user or not user.check_password(data["current_password"]):
         return jsonify({"error": "Current password is incorrect."}), 400
